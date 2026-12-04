@@ -529,7 +529,7 @@ describe.skipIf(!dbUrl)("rooms with PostgreSQL", () => {
       client.ws.send(new Uint8Array([1, 2, 3]));
       await until(() => expect(client.errors).toHaveLength(7));
       expect(new Set(client.errors)).toEqual(new Set(["invalid_message"]));
-      const error = client.messages.at(-1);
+      const error = client.messages.findLast((m) => m.type === "error"); // an "alive" heartbeat can arrive after it
       expect(error).toMatchObject({ type: "error", message: "Diese Nachricht versteht der Server nicht." });
 
       client.send({ type: "set_participation", userId: user.id, participation: "spectator", padding: "x".repeat(MAX_CLIENT_MESSAGE_BYTES) });
