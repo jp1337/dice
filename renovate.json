@@ -36,6 +36,11 @@
       "labels": ["renovate", "automerge"]
     },
     {
+      "description": "minimumReleaseAge needs a release timestamp, which the docker datasource has only on Docker Hub. Without one the default minimumReleaseAgeBehaviour (timestamp-required) holds the update indefinitely. All images here are on Docker Hub today; this keeps a digest from another registry (ghcr.io, gcr.io) from waiting for ever. Same rule as jp1337/energysharing-bw",
+      "matchUpdateTypes": ["digest", "pinDigest"],
+      "minimumReleaseAgeBehaviour": "timestamp-optional"
+    },
+    {
       "matchUpdateTypes": ["minor"],
       "automerge": false,
       "labels": ["renovate", "needs-review"]
