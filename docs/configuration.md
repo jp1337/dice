@@ -55,6 +55,12 @@ The `PRIVACY_*` values change text only. Set them to what actually runs in front
 your log rotation and backup jobs actually keep.
 The privacy notice is a draft: check it before going live.
 
+## Cloudflare Web Analytics
+
+| Variable | Required | Default | Meaning |
+| --- | --- | --- | --- |
+| `CLOUDFLARE_WEB_ANALYTICS` | no | `false` | `true` adds Cloudflare's beacon to the Content Security Policy: `script-src https://static.cloudflareinsights.com`, `connect-src https://cloudflareinsights.com`. Only for a site behind Cloudflare with Web Analytics switched on; your privacy notice must then name it |
+
 ## Retention
 
 | Variable | Required | Default | Meaning |

@@ -86,7 +86,8 @@ export async function buildApp(config: Config, deps: Deps) {
     "X-Robots-Tag": ROBOTS,
     "Content-Security-Policy": [
       "default-src 'self'",
-      `connect-src 'self' wss://${config.baseUrl.host}`,
+      ...(config.cloudflareWebAnalytics ? ["script-src 'self' https://static.cloudflareinsights.com"] : []),
+      `connect-src 'self' wss://${config.baseUrl.host}${config.cloudflareWebAnalytics ? " https://cloudflareinsights.com" : ""}`,
       "img-src 'self' data:",
       "frame-ancestors 'none'",
       // default-src does not cover these two: an injected <base> or <form> could point elsewhere.

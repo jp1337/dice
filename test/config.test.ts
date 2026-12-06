@@ -90,6 +90,12 @@ describe("parseConfig", () => {
     expect(() => parseConfig({ ...baseEnv, PRIVACY_CLOUDFLARE: "yes" })).toThrow(/PRIVACY_CLOUDFLARE/);
   });
 
+  it("parses the Cloudflare Web Analytics switch, off by default", () => {
+    expect(parseConfig(baseEnv).cloudflareWebAnalytics).toBe(false);
+    expect(parseConfig({ ...baseEnv, CLOUDFLARE_WEB_ANALYTICS: "true" }).cloudflareWebAnalytics).toBe(true);
+    expect(() => parseConfig({ ...baseEnv, CLOUDFLARE_WEB_ANALYTICS: "1" })).toThrow(/CLOUDFLARE_WEB_ANALYTICS/);
+  });
+
   it("parses the retention periods for logs and backups, both optional", () => {
     expect(parseConfig({ ...baseEnv, PRIVACY_LOG_DAYS: "", PRIVACY_BACKUP_DAYS: " " }).privacyServices).toEqual({ cloudflare: false, crowdsec: true });
     expect(parseConfig({ ...baseEnv, PRIVACY_LOG_DAYS: "30", PRIVACY_BACKUP_DAYS: "14" }).privacyServices).toMatchObject({ logDays: 30, backupDays: 14 });

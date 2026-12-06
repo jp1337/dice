@@ -67,6 +67,8 @@ const envSchema = z
     // Retention of the operator's logs and database backups, named on the privacy notice when set.
     PRIVACY_LOG_DAYS: optional(z.coerce.number().int().min(1)),
     PRIVACY_BACKUP_DAYS: optional(z.coerce.number().int().min(1)),
+    // Lets Cloudflare Web Analytics' beacon through the CSP, for a site behind Cloudflare with it switched on.
+    CLOUDFLARE_WEB_ANALYTICS: flag(false),
   })
   .superRefine((env, ctx) => {
     if (env.NODE_ENV !== "test") {
@@ -114,6 +116,7 @@ export function parseConfig(env: Record<string, string | undefined>) {
     trustedProxies: e.TRUSTED_PROXIES,
     legal,
     retentionDays: e.RETENTION_DAYS,
+    cloudflareWebAnalytics: e.CLOUDFLARE_WEB_ANALYTICS,
     privacyServices: { cloudflare: e.PRIVACY_CLOUDFLARE, crowdsec: e.PRIVACY_CROWDSEC, logDays: e.PRIVACY_LOG_DAYS, backupDays: e.PRIVACY_BACKUP_DAYS },
   };
 }
