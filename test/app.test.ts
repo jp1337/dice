@@ -192,6 +192,16 @@ describe("legal pages without configuration (development)", () => {
   });
 });
 
+describe("CLOUDFLARE_WEB_ANALYTICS", () => {
+  it("adds Cloudflare's beacon to script-src and connect-src, and nothing else", async () => {
+    const { app: cf } = await makeApp({ CLOUDFLARE_WEB_ANALYTICS: "true" });
+    expect((await cf.inject({ url: "/" })).headers["content-security-policy"]).toBe(
+      "default-src 'self'; script-src 'self' https://static.cloudflareinsights.com; connect-src 'self' wss://dice.example.org https://cloudflareinsights.com; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'",
+    );
+    await cf.close();
+  });
+});
+
 describe("request log", () => {
   it("logs one line with shortened ip, method, path, status and user id, without cookies or query", async () => {
     logs.length = 0;
