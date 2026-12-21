@@ -1,0 +1,1 @@
+ALTER TABLE "room_members" ADD COLUMN "blocked_months" smallint[] DEFAULT '{}' NOT NULL;

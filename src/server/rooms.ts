@@ -27,6 +27,7 @@ import {
   patchMeRequestSchema,
   MAX_SIMULATED_PLAYERS,
 } from "../shared/contracts.js";
+import { assignMonths, drawnMonths } from "../shared/game/months.js";
 import { reduce } from "../shared/game/reduce.js";
 import type { LiveRooms } from "./cleanup.js";
 import type { Config } from "./config.js";
@@ -108,6 +109,7 @@ export type Member = {
   isSimulated: boolean;
   participation: Participation;
   isCohost: boolean;
+  blockedMonths: number[]; // month draw, ascending; leaves the server only to its owner
 };
 
 // What the database holds about a room, as reduce sees it.
@@ -163,6 +165,13 @@ export function checkSettingsChange(status: GameStatus, settings: Partial<Settin
   if (status !== "lobby" && Object.keys(settings).some((key) => key !== "reactions")) {
     throw fail("not_in_lobby", "Während des Spiels lassen sich nur die Reaktionen umschalten.");
   }
+}
+
+// Month draw: the blocks a member may keep under the room's settings (lowest months first).
+export function allowedBlocks(months: readonly number[], settings: Settings) {
+  if (settings.draw !== "months") return [...months];
+  const drawn = drawnMonths(settings.includeDecember);
+  return months.filter((m) => drawn.includes(m)).slice(0, settings.maxBlockedMonths);
 }
 
 // The user ids an event payload or the last roll names.
@@ -223,6 +232,11 @@ export function roomView(room: RoomData & Pick<Room, "sockets" | "guests">, audi
         connected: m.isSimulated || (room.sockets.get(m.userId)?.size ?? 0) > 0, // simulated players are run by the server
       }),
     );
+  // Month draw: counts and the finished assignment only; who blocked what never leaves the server.
+  const players = [...room.members.values()].filter((m) => m.participation === "player");
+  const blockedCounts = Array.from({ length: 12 }, (_, i) => players.filter((m) => m.blockedMonths.includes(i + 1)).length);
+  const months = room.settings.draw === "months" && room.game.status === "finished";
+  const blocks = new Map([...room.members.values()].map((m) => [m.userId, m.blockedMonths]));
   return {
     room: {
       slug: room.slug,
@@ -232,9 +246,11 @@ export function roomView(room: RoomData & Pick<Room, "sockets" | "guests">, audi
       settings: room.settings,
       isPublic: room.isPublic,
       ...(canModerate && { guestCount: room.guests.size }),
+      blockedCounts,
     },
     members,
     game: { ...room.game, history },
+    monthDraw: months ? assignMonths(room.game.giftOrder, blocks, room.settings.includeDecember) : null,
   };
 }
 
@@ -276,7 +292,7 @@ export function registerRooms(
     if (!row) return null;
     const [memberRows, eventRows] = await Promise.all([
       db
-        .select({ ...userColumns, participation: roomMembers.participation, isCohost: roomMembers.isCohost })
+        .select({ ...userColumns, participation: roomMembers.participation, isCohost: roomMembers.isCohost, blockedMonths: roomMembers.blockedMonths })
         .from(roomMembers)
         .innerJoin(users, eq(users.id, roomMembers.userId))
         .where(eq(roomMembers.roomId, row.id))
@@ -286,16 +302,17 @@ export function registerRooms(
     const events = eventRows.map(
       (e) => ({ seq: e.seq, type: e.type, actorUserId: e.actorUserId, payload: e.payload, createdAt: e.createdAt.toISOString() }) as GameEvent,
     );
+    const settings = { ...defaultSettings, ...row.settings }; // rooms stored before a setting existed
     return {
       id: row.id,
       slug: row.slug,
       name: row.name,
       isTest: row.isTest,
-      settings: row.settings,
+      settings,
       isPublic: row.isPublic,
       members: new Map(memberRows.map((m) => [m.userId, m])),
       events,
-      game: reduce(events, row.settings),
+      game: reduce(events, settings),
     };
   }
 
@@ -417,7 +434,7 @@ export function registerRooms(
       room.rendered.set(audience, rendered);
     }
     const viewer: RoomView["viewer"] = member
-      ? { kind: "member", userId: member.userId, isHost: audience === "host", canModerate: audience !== "member" }
+      ? { kind: "member", userId: member.userId, isHost: audience === "host", canModerate: audience !== "member", blockedMonths: member.blockedMonths }
       : { kind: "guest" };
     // A client that (re)connects inside the cooldown would otherwise unlock its roll buttons too early.
     const cooldownMs = Math.max(0, room.lastRollAt + timing.rollCooldownMs - Date.now());
@@ -584,7 +601,7 @@ export function registerRooms(
       // Spec 4.2: players in the lobby, spectators once a game has started.
       const participation: Participation = room.game.status === "lobby" ? "player" : "spectator";
       await db.insert(roomMembers).values({ roomId: room.id, userId, participation }).onConflictDoNothing();
-      room.members.set(userId, { ...user, participation, isCohost: false });
+      room.members.set(userId, { ...user, participation, isCohost: false, blockedMonths: [] });
     }
     if (socket.readyState !== OPEN) return;
     room.sockets.set(userId, (room.sockets.get(userId) ?? new Set()).add(socket));
@@ -638,7 +655,31 @@ export function registerRooms(
       case "update_settings": {
         if (!canModerate) throw forbidden();
         checkSettingsChange(room.game.status, message.settings);
-        return commit(room, { settings: { ...room.settings, ...message.settings } });
+        const settings = { ...room.settings, ...message.settings };
+        // A lower limit or December leaving the draw trims the blocks already set, in the same commit.
+        const trimmed = [...room.members.values()].flatMap((m) => {
+          const kept = allowedBlocks(m.blockedMonths, settings);
+          return kept.length === m.blockedMonths.length ? [] : [{ member: m, kept }];
+        });
+        return commit(room, {
+          settings,
+          write: async (tx) => {
+            for (const { member, kept } of trimmed) await tx.update(roomMembers).set({ blockedMonths: kept }).where(memberRow(member.userId));
+          },
+          apply: () => trimmed.forEach(({ member, kept }) => (member.blockedMonths = kept)),
+        });
+      }
+      case "set_blocked_months": {
+        lobbyOnly();
+        const months = [...message.months].sort((a, b) => a - b);
+        const unique = new Set(months).size === months.length;
+        if (room.settings.draw !== "months" || !unique || allowedBlocks(months, room.settings).length !== months.length)
+          throw fail("invalid_months", "Diese Monate lassen sich nicht sperren.");
+        // No event: the moderation history would tell hosts who blocked what.
+        return commit(room, {
+          write: (tx) => tx.update(roomMembers).set({ blockedMonths: months }).where(memberRow(actorId)),
+          apply: () => (actor.blockedMonths = months),
+        });
       }
       case "set_cohost": {
         if (!isHost) throw forbidden(); // co-hosts cannot appoint co-hosts (spec 4.2)
@@ -686,7 +727,7 @@ export function registerRooms(
         for (let n = 1; added.length < message.count; n++) {
           const name = `Testspieler ${n}`; // unique within the room (spec 4.7)
           if (taken.has(name.toLowerCase())) continue;
-          added.push({ userId: randomUUID(), discordId: null, username: name, displayName: name, nickname: null, avatarHash: null, isSimulated: true, participation: "player", isCohost: false });
+          added.push({ userId: randomUUID(), discordId: null, username: name, displayName: name, nickname: null, avatarHash: null, isSimulated: true, participation: "player", isCohost: false, blockedMonths: [] });
         }
         return commit(room, {
           events: [{ type: "simulated_players_changed", actorUserId: actorId, payload: { added: added.map((m) => m.userId), removed: [] } }],

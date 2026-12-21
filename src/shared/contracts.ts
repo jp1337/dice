@@ -1,7 +1,8 @@
 // Shared contracts between server, game logic and web client.
 // Every message crossing the network is defined here as a zod schema; types are inferred from it.
 import { z } from "zod";
-import { MAX_SIMULATED_PLAYERS, NICKNAME_MAX, ROOM_NAME_MAX, SIX_MESSAGE_MAX, isVisibleText, reactionEmojis } from "./constants.js";
+import { MAX_BLOCKED_MONTHS, MAX_SIMULATED_PLAYERS, NICKNAME_MAX, ROOM_NAME_MAX, SIX_MESSAGE_MAX, isVisibleText, reactionEmojis } from "./constants.js";
+import type { MonthDraw } from "./game/months.js";
 
 // zod-free values live in constants.ts so the browser bundle can import them without zod.
 export * from "./constants.js";
@@ -37,14 +38,23 @@ export const settingsSchema = z.object({
   lastPlayer: z.enum(["choice", "auto"]), // R5
   sixMessage: visibleText(SIX_MESSAGE_MAX), // R6
   reactions: z.boolean(),
+  // Month draw (docs-tech/specs/2026-12-21-month-draw-design.md)
+  draw: z.enum(["gifts", "months"]),
+  includeDecember: z.boolean(),
+  maxBlockedMonths: z.int().min(0).max(MAX_BLOCKED_MONTHS),
 });
 export type Settings = z.infer<typeof settingsSchema>;
 // R1 (a 6 gives the next place and ends rolling) and R2, R4 are fixed rules, not settings.
+export const GIFTS_SIX_MESSAGE = "{name} hat eine 6 gewürfelt und bekommt Geschenk Nr. {platz}!";
+export const MONTHS_SIX_MESSAGE = "{name} hat eine 6 gewürfelt und ist Platz {platz}!";
 export const defaultSettings: Settings = {
   bonusChains: true,
   lastPlayer: "choice",
-  sixMessage: "{name} hat eine 6 gewürfelt und bekommt Geschenk Nr. {platz}!",
+  sixMessage: GIFTS_SIX_MESSAGE,
   reactions: true,
+  draw: "gifts",
+  includeDecember: true,
+  maxBlockedMonths: MAX_BLOCKED_MONTHS,
 };
 
 // ---------------------------------------------------------------------------------------------
@@ -145,6 +155,8 @@ export const clientMessageSchema = z.discriminatedUnion("type", [
   // Any participant (set_participation for oneself in the lobby; hosts for anyone)
   msg("set_participation", { userId, participation: participationSchema }),
   msg("react", { emoji: reactionSchema }),
+  // Month draw, oneself only, in the lobby; the server checks the room's limit and months.
+  msg("set_blocked_months", { months: z.array(z.int().min(1).max(12)).max(MAX_BLOCKED_MONTHS) }),
   // Active player
   msg("roll", {}),
   msg("claim_last_place", {}),
@@ -198,11 +210,13 @@ export interface RoomView {
     settings: Settings;
     isPublic: boolean; // anyone with the room link may watch without logging in
     guestCount?: number; // hosts only
+    blockedCounts: number[]; // month draw: players' blocks per month, index 0 = January; never who
   };
   members: MemberView[]; // guests: only players and people with a gift place
   game: GameState;
+  monthDraw: MonthDraw | null; // month rooms once finished; computed on the server, the blocks behind it stay there
   viewer:
-    | { kind: "member"; userId: UserId; isHost: boolean; canModerate: boolean }
+    | { kind: "member"; userId: UserId; isHost: boolean; canModerate: boolean; blockedMonths: number[] }
     | { kind: "guest" };
 }
 

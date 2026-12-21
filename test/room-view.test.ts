@@ -59,14 +59,15 @@ function ev<T extends GameEvent["type"]>(type: T, payload: Extract<GameEvent, { 
 
 function makeView(over: { game?: Partial<RoomView["game"]>; room?: Partial<RoomView["room"]>; viewer?: RoomView["viewer"]; members?: MemberView[] } = {}): RoomView {
   return {
-    room: { slug: SLUG, name: "Weihnachten", isTest: false, status: over.game?.status ?? "lobby", settings: defaultSettings, isPublic: true, ...over.room },
+    room: { slug: SLUG, name: "Weihnachten", isTest: false, status: over.game?.status ?? "lobby", settings: defaultSettings, isPublic: true, blockedCounts: new Array(12).fill(0), ...over.room },
     members: over.members ?? [member(HOST, "Hanna", { isHost: true, participation: "spectator" }), member(ANNA, "Anna"), member(BEN, "Ben"), member(CARL, "Carl", { participation: "spectator" })],
     game: { ...initialGameState(), ...over.game },
-    viewer: over.viewer ?? { kind: "member", userId: ANNA, isHost: false, canModerate: false },
+    monthDraw: null,
+    viewer: over.viewer ?? { kind: "member", userId: ANNA, isHost: false, canModerate: false, blockedMonths: [] },
   };
 }
-const asHost: RoomView["viewer"] = { kind: "member", userId: HOST, isHost: true, canModerate: true };
-const asCohost: RoomView["viewer"] = { kind: "member", userId: CARL, isHost: false, canModerate: true };
+const asHost: RoomView["viewer"] = { kind: "member", userId: HOST, isHost: true, canModerate: true, blockedMonths: [] };
+const asCohost: RoomView["viewer"] = { kind: "member", userId: CARL, isHost: false, canModerate: true, blockedMonths: [] };
 const running = (game: Partial<RoomView["game"]> = {}) => ({ status: "running" as const, round: 1, turnOrder: [ANNA, BEN], activeUserId: ANNA, ...game });
 
 describe("routes", () => {
@@ -336,7 +337,7 @@ describe("what a viewer may click", () => {
   });
 
   it("everyone else sees whose turn it is and may react, unless the room switched reactions off", () => {
-    const view = makeView({ game: running(), viewer: { kind: "member", userId: BEN, isHost: false, canModerate: false } });
+    const view = makeView({ game: running(), viewer: { kind: "member", userId: BEN, isHost: false, canModerate: false, blockedMonths: [] } });
     expect(deriveRoom(view, true)).toMatchObject({ can: { roll: false, react: true } });
     expect(turnText(view, BEN)).toBe("Am Zug: Anna");
     expect(deriveRoom({ ...view, room: { ...view.room, settings: { ...defaultSettings, reactions: false } } }, true).can.react).toBe(false);

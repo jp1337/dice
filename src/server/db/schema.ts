@@ -8,6 +8,7 @@ import {
   jsonb,
   pgTable,
   primaryKey,
+  smallint,
   text,
   timestamp,
   unique,
@@ -64,6 +65,8 @@ export const roomMembers = pgTable(
       .references(() => users.id, { onDelete: "cascade" }),
     participation: text({ enum: ["player", "spectator"] }).$type<Participation>().notNull(),
     isCohost: boolean().notNull().default(false),
+    // Month draw: months 1–12 this member cannot organise; never shown to others with a name.
+    blockedMonths: smallint().array().notNull().default(sql`'{}'`),
     joinedAt: now(),
   },
   (t) => [primaryKey({ columns: [t.roomId, t.userId] })],
