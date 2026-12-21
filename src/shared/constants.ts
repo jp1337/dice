@@ -29,3 +29,7 @@ export const VISIBLE_CHAR = /[\p{L}\p{N}\p{S}\p{P}]/u;
 // between two pictographs; the first may carry a variation selector or a skin tone.
 export const EMOJI_JOINER = /(?<=\p{Extended_Pictographic}[\uFE0F\p{Emoji_Modifier}]?)\u200D(?=\p{Extended_Pictographic})/gu;
 export const isVisibleText = (text: string) => !INVISIBLE_TEXT.test(text.replace(EMOJI_JOINER, "")) && VISIBLE_CHAR.test(text);
+
+// Month draw (docs-tech/specs/2026-12-21-month-draw-design.md). Months are 1–12 everywhere; index 0 = January.
+export const MAX_BLOCKED_MONTHS = 3;
+export const MONTH_NAMES = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"] as const;
