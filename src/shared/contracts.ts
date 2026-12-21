@@ -1,7 +1,7 @@
 // Shared contracts between server, game logic and web client.
 // Every message crossing the network is defined here as a zod schema; types are inferred from it.
 import { z } from "zod";
-import { MAX_BLOCKED_MONTHS, MAX_SIMULATED_PLAYERS, NICKNAME_MAX, ROOM_NAME_MAX, SIX_MESSAGE_MAX, isVisibleText, reactionEmojis } from "./constants.js";
+import { GIFTS_SIX_MESSAGE, MAX_BLOCKED_MONTHS, MAX_SIMULATED_PLAYERS, NICKNAME_MAX, ROOM_NAME_MAX, SIX_MESSAGE_MAX, isVisibleText, reactionEmojis } from "./constants.js";
 import type { MonthDraw } from "./game/months.js";
 
 // zod-free values live in constants.ts so the browser bundle can import them without zod.
@@ -45,8 +45,6 @@ export const settingsSchema = z.object({
 });
 export type Settings = z.infer<typeof settingsSchema>;
 // R1 (a 6 gives the next place and ends rolling) and R2, R4 are fixed rules, not settings.
-export const GIFTS_SIX_MESSAGE = "{name} hat eine 6 gewürfelt und bekommt Geschenk Nr. {platz}!";
-export const MONTHS_SIX_MESSAGE = "{name} hat eine 6 gewürfelt und ist Platz {platz}!";
 export const defaultSettings: Settings = {
   bonusChains: true,
   lastPlayer: "choice",

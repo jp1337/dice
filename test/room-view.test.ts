@@ -2,8 +2,8 @@
 // reconnect), what each viewer may click, history and result texts, the roll animation timing.
 import { NEXT_ROLL_COUNTDOWN_MS, PING_INTERVAL_MS, ROLL_ANIMATION_MS, ROLL_COOLDOWN_MS } from "../src/shared/constants.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { defaultSettings, patchMeRequestSchema } from "../src/shared/contracts.js";
-import type { GameEvent, MemberView, RoomView } from "../src/shared/contracts.js";
+import { GIFTS_SIX_MESSAGE, MONTHS_SIX_MESSAGE, defaultSettings, patchMeRequestSchema } from "../src/shared/contracts.js";
+import type { GameEvent, MemberView, RoomView, Settings } from "../src/shared/contracts.js";
 import { initialGameState, reduce } from "../src/shared/game/reduce.js";
 import {
   BACKOFF_CAP_MS,
@@ -23,6 +23,7 @@ import {
   cleanText,
   createRoomResponseMessage,
   deriveRoom,
+  drawSwitch,
   finalSixOpen,
   errorText,
   giftList,
@@ -30,6 +31,7 @@ import {
   lastGiftText,
   rollCaption,
   latecomers,
+  monthRows,
   nicknameError,
   nicknameResponseMessage,
   pickOption,
@@ -660,6 +662,53 @@ describe("review fixes", () => {
   it("names the newest gift in one line", () => {
     expect(lastGiftText(makeView({ game: running() }))).toBeNull();
     expect(lastGiftText(makeView({ game: running({ giftOrder: [BEN, ANNA] }) }))).toBe("Zuletzt: Anna → Geschenk Nr. 2");
+  });
+
+  describe("month draw", () => {
+    const months: Settings = { ...defaultSettings, draw: "months", includeDecember: false };
+    const done = makeView({
+      room: { name: "Monate", settings: months },
+      game: { status: "finished", giftOrder: [BEN, ANNA, CARL, HOST] },
+    });
+    const draw: RoomView["monthDraw"] = {
+      teams: [
+        { members: [BEN, ANNA], months: [1, 3, 5, 7, 9, 11] },
+        { members: [CARL, HOST], months: [2, 4, 6, 8, 10] },
+      ],
+      overridden: [4],
+    };
+
+    it("lists each month with its team, and marks a month given against a block", () => {
+      const view = { ...done, monthDraw: draw };
+      expect(monthRows(view).slice(0, 4)).toEqual([
+        { month: 1, name: "Januar", names: "Ben, Anna", overridden: false },
+        { month: 2, name: "Februar", names: "Carl, Hanna", overridden: false },
+        { month: 3, name: "März", names: "Ben, Anna", overridden: false },
+        { month: 4, name: "April", names: "Carl, Hanna", overridden: true },
+      ]);
+      expect(monthRows(view)).toHaveLength(11);
+      expect(resultText(view).split("\n").slice(0, 6)).toEqual(["Monate: Monate", "Januar: Ben, Anna", "Februar: Carl, Hanna", "März: Ben, Anna", "April: Carl, Hanna (trotz Sperre)", "Mai: Ben, Anna"]);
+    });
+
+    it("lets members block months only in a months lobby with a limit", () => {
+      const lobby = (settings: Partial<typeof months>, viewer?: RoomView["viewer"]) => deriveRoom(makeView({ room: { settings: { ...months, ...settings } }, ...(viewer && { viewer }) }), true).can.blockMonths;
+      expect(lobby({})).toBe(true);
+      expect(lobby({ maxBlockedMonths: 0 })).toBe(false);
+      expect(lobby({ draw: "gifts" })).toBe(false);
+      expect(lobby({}, { kind: "guest" })).toBe(false);
+      expect(deriveRoom(makeView({ room: { settings: months }, game: running() }), true).can.blockMonths).toBe(false);
+      expect(deriveRoom(makeView({ room: { settings: months } }), false).can.blockMonths).toBe(false);
+    });
+
+    it("names the newest place instead of a gift", () => {
+      expect(lastGiftText(makeView({ room: { settings: months }, game: running({ giftOrder: [BEN, ANNA] }) }))).toBe("Zuletzt: Anna → Platz 2");
+    });
+
+    it("swaps the six text with the mode only while it is the other mode's default", () => {
+      expect(drawSwitch(defaultSettings, "months")).toEqual({ draw: "months", sixMessage: MONTHS_SIX_MESSAGE });
+      expect(drawSwitch({ ...defaultSettings, draw: "months", sixMessage: MONTHS_SIX_MESSAGE }, "gifts")).toEqual({ draw: "gifts", sixMessage: GIFTS_SIX_MESSAGE });
+      expect(drawSwitch({ ...defaultSettings, sixMessage: "Juhu, {name}!" }, "months")).toEqual({ draw: "months" });
+    });
   });
 
   it("guests read 'Ein Host würfelt für' when they do not know the host", () => {

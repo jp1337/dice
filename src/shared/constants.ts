@@ -32,4 +32,7 @@ export const isVisibleText = (text: string) => !INVISIBLE_TEXT.test(text.replace
 
 // Month draw (docs-tech/specs/2026-12-21-month-draw-design.md). Months are 1–12 everywhere; index 0 = January.
 export const MAX_BLOCKED_MONTHS = 3;
+// Six banner defaults per draw (R6); switching the draw swaps an untouched default.
+export const GIFTS_SIX_MESSAGE = "{name} hat eine 6 gewürfelt und bekommt Geschenk Nr. {platz}!";
+export const MONTHS_SIX_MESSAGE = "{name} hat eine 6 gewürfelt und ist Platz {platz}!";
 export const MONTH_NAMES = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"] as const;

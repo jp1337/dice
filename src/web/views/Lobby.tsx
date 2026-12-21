@@ -1,11 +1,12 @@
 // Lobby (spec 10): who is here, who rolls, own nickname, the room link; for hosts and co-hosts settings, public switch,
 // simulated players (test rooms) and "Start".
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
-import { MAX_SIMULATED_PLAYERS, NICKNAME_MAX, SIX_MESSAGE_MAX } from "../../shared/constants.js";
+import { MAX_BLOCKED_MONTHS, MAX_SIMULATED_PLAYERS, MONTH_NAMES, NICKNAME_MAX, SIX_MESSAGE_MAX } from "../../shared/constants.js";
+import { drawnMonths } from "../../shared/game/months.js";
 import type { ClientMessage, MeResponse, PatchMeRequest, RoomView } from "../../shared/contracts.js";
 import { HowTo } from "../components/HowTo.js";
 import { Switch } from "../components/Toggles.js";
-import { type Derived, cleanText, nicknameError, nicknameResponseMessage, sixMessageError } from "../lib/room.js";
+import { type Derived, cleanText, drawSwitch, nicknameError, nicknameResponseMessage, sixMessageError } from "../lib/room.js";
 import { CopyButton } from "./Controls.js";
 import { Participants } from "./Participants.js";
 
@@ -128,7 +129,7 @@ function SixMessage({ view, send, enabled }: { view: RoomView; send: Props["send
           setSent(false);
         }} />
       <span id={`${id}-hint`} className="hint">
-        Platzhalter: {"{name}"} für den Namen, {"{platz}"} für die Geschenk-Nummer.
+        Platzhalter: {"{name}"} für den Namen, {"{platz}"} für den Platz.
       </span>
       <span className="form-error" role="alert">
         {error}
@@ -149,10 +150,36 @@ function Settings({ view, d, send }: Props) {
   const s = view.room.settings;
   const update = (settings: Partial<typeof s>) => send({ type: "update_settings", settings });
   const name = useId();
+  const draw = useId();
+  const limit = useId();
   return (
     <details className="card">
       <summary>Einstellungen</summary>
       <div className="stack">
+      <fieldset className="stack">
+        <legend>Was wird verlost?</legend>
+        <label className="check">
+          <input type="radio" name={draw} checked={s.draw === "gifts"} disabled={!d.can.settings} onChange={() => update(drawSwitch(s, "gifts"))} />
+          die Reihenfolge der Geschenke
+        </label>
+        <label className="check">
+          <input type="radio" name={draw} checked={s.draw === "months"} disabled={!d.can.settings} onChange={() => update(drawSwitch(s, "months"))} />
+          die Monate: je zwei Personen pro Monat
+        </label>
+      </fieldset>
+      {s.draw === "months" && (
+        <>
+          <Switch on={s.includeDecember} disabled={!d.can.settings} onChange={(on) => update({ includeDecember: on })} label="Dezember mitverlosen" />
+          <label htmlFor={limit}>Monate sperren: bis zu</label>
+          <select id={limit} value={s.maxBlockedMonths} disabled={!d.can.settings} onChange={(event) => update({ maxBlockedMonths: Number(event.target.value) })}>
+            {Array.from({ length: MAX_BLOCKED_MONTHS + 1 }, (_, n) => (
+              <option key={n} value={n}>
+                {n === 0 ? "keine (Sperren aus)" : n === 1 ? "1 Monat" : `${n} Monate`}
+              </option>
+            ))}
+          </select>
+        </>
+      )}
       <Switch on={s.bonusChains} disabled={!d.can.settings} onChange={(on) => update({ bonusChains: on })} label="Bonus-Kette: eine 1 bei zwei Würfeln gibt erneut 2 Würfel" />
       <fieldset className="stack">
         <legend>Letzter Würfler</legend>
@@ -221,6 +248,39 @@ function SimulatedPlayers({ view, d, send }: Props) {
   );
 }
 
+// Month draw: everyone blocks up to the room's limit for themselves; the counts show how blocks spread.
+function BlockMonths({ view, d, send }: Props) {
+  const { settings, blockedCounts } = view.room;
+  const mine = view.viewer.kind === "member" ? view.viewer.blockedMonths : [];
+  const full = mine.length >= settings.maxBlockedMonths;
+  const toggle = (month: number) =>
+    send({ type: "set_blocked_months", months: mine.includes(month) ? mine.filter((m) => m !== month) : [...mine, month] });
+  return (
+    <section className="card stack" aria-labelledby="lobby-months">
+      <h2 id="lobby-months">
+        <span className="icon" aria-hidden="true">📅</span>
+        Monate sperren
+      </h2>
+      <p className="hint">
+        Du kannst bis zu {settings.maxBlockedMonths === 1 ? "einen Monat" : `${settings.maxBlockedMonths} Monate`} sperren, in denen du kein Event planen kannst. Die Zahl zeigt, wie oft ein Monat schon gesperrt ist. Namen sieht niemand.
+      </p>
+      <div className="month-grid">
+        {drawnMonths(settings.includeDecember).map((month) => {
+          const pressed = mine.includes(month);
+          return (
+            <button key={month} type="button" className="month-block" aria-pressed={pressed} disabled={!d.can.blockMonths || (!pressed && full)} onClick={() => toggle(month)}>
+              {MONTH_NAMES[month - 1]}
+              <span className="badge" aria-label={`${blockedCounts[month - 1] ?? 0} Sperren`}>
+                {blockedCounts[month - 1] ?? 0}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+    </section>
+  );
+}
+
 export function Lobby(props: Props) {
   const { view, d, send } = props;
   const playerCount = d.players.length;
@@ -232,7 +292,7 @@ export function Lobby(props: Props) {
             <span className="icon" aria-hidden="true">🎉</span>
             Spiel starten
           </h2>
-          <p>Beim Start lost der Server die Reihenfolge aus allen Würflern aus.</p>
+          <p>Beim Start lost der Server die Reihenfolge aus allen Würflern aus.{view.room.settings.draw === "months" ? " Verlost werden die Monate." : ""}</p>
           <span className="row">
             <button type="button" className="primary big" disabled={!d.can.start} onClick={() => send({ type: "start" })}>
               Start
@@ -272,6 +332,8 @@ export function Lobby(props: Props) {
           <Nickname d={d} />
         </section>
       )}
+
+      {d.me && view.room.settings.draw === "months" && view.room.settings.maxBlockedMonths > 0 && <BlockMonths {...props} />}
 
       {d.showModeration && <Settings {...props} />}
     </div>

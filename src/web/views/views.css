@@ -1286,3 +1286,45 @@ button,
 .stage {
   overflow-wrap: anywhere;
 }
+
+/* Month draw: the lobby's block buttons and the result's month ledger, built from the turn and gift styles. */
+.month-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: 8px;
+}
+
+.month-block {
+  justify-content: space-between;
+}
+
+.month-block[aria-pressed="true"] {
+  background: var(--tint-wheat);
+  color: var(--fg);
+}
+
+.months {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.months li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+  padding: 6px 8px;
+  overflow-wrap: anywhere;
+}
+
+.months li:nth-child(even) {
+  background: var(--surface-2);
+}
+
+.months strong {
+  min-width: 7rem;
+  font-family: var(--font-pixel);
+}
