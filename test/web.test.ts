@@ -32,6 +32,16 @@ const fail = () => {
   throw new DOMException("blocked", "SecurityError");
 };
 
+describe("start page and link preview", () => {
+  it("name both draws, gifts and months", () => {
+    for (const file of ["views/Start.tsx", "index.html"]) {
+      const text = read(file);
+      expect(text, file).toMatch(/Geschenk/);
+      expect(text, file).toMatch(/welchen Monat/);
+    }
+  });
+});
+
 describe("preferences", () => {
   it("persist in localStorage", () => {
     const storage = memoryStorage();
