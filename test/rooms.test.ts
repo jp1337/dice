@@ -617,6 +617,8 @@ describe.skipIf(!dbUrl)("rooms with PostgreSQL", () => {
       ch.send({ type: "update_settings", settings: { draw: "gifts" } });
       await until(() => expect(cu.state.room.settings.draw).toBe("gifts"));
       cu.send({ type: "set_blocked_months", months: [3] });
+      // Two sockets: the host's switch back could otherwise reach the server first and make [3] valid.
+      await until(() => expect(cu.errors).toHaveLength(5));
       ch.send({ type: "update_settings", settings: { draw: "months" } });
       await until(() => expect(cu.state.room.settings.draw).toBe("months"));
       ch.send({ type: "start" });
