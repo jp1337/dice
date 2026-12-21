@@ -70,7 +70,6 @@ colors:
   sky: "#8fc3ea"
   ray: "#8fc3ea"
   ray-snow: "#fbfdff"
-  ray-sun: "#fae7a0"
   cream: "#fbf6ec"
   parchment: "#fbf8f0"
   ink: "#1b2a40"
@@ -104,7 +103,6 @@ colors:
   night-tint-hover: "#2b3d5f"
   night-ray: "#24457a"
   night-ray-snow: "#13244f"
-  night-ray-sun: "#b99a2c"
   night-fill: "#9ccaf2"
   night-on-fill: "#0a1430"
   night-track-off: "#3a4866"
@@ -410,10 +408,10 @@ inside its frame.
 - **Switch** — knob left on a grey track with "aus", knob right on an evergreen track
   with "an": position, colour and word, never colour alone.
 - **Disclosure arrow** — a two-bar pixel arrow in `{colors.accent}`.
-- **Six banner** — sunburst of `{colors.ray}` and `{colors.ray-snow}` rays around a
-  `{colors.ray-sun}` sun; at night `{colors.night-ray}`, `{colors.night-ray-snow}` and
-  `{colors.night-ray-sun}`, because a white screen in a dark room is a flash, the six on a sign, the
-  banner opens one second after the dice land.
+- **Six banner** — sunburst of `{colors.ray}` and `{colors.ray-snow}` rays starting at the
+  centre of the die, nothing behind it; at night `{colors.night-ray}` and
+  `{colors.night-ray-snow}`, because a white screen in a dark room is a flash. The host's
+  text hangs on a sign below; the banner opens one second after the dice land.
 - **Reactions** — rise left and right of the dice, never across the result.
 
 ## Do's and Don'ts
