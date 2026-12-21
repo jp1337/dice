@@ -28,7 +28,7 @@ describe("assignMonths without blocks", () => {
       { members: ["p7", "p8"], months: [4, 9, 11] },
       { members: ["p9", "p10"], months: [5, 10, 12] },
     ]);
-    expect(assignMonths(people(10), none, false).teams.map((t) => t.months)).toEqual([[1, 6], [2, 7], [3, 8], [4, 9], [5, 10, 11]]);
+    expect(assignMonths(people(10), none, false).teams.map((t) => t.months)).toEqual([[1, 6], [2, 7], [3, 8], [4, 10], [5, 9, 11]]); // not October and November back to back
   });
 
   it("gives one person all months, and a leftover joins team 1", () => {
@@ -96,6 +96,23 @@ describe("assignMonths with blocks", () => {
     expect(draw.teams[0]!.months).not.toContain(3);
     expect(draw.teams[1]!.months).toContain(3);
     expect(draw.overridden).toEqual([3]);
+  });
+
+  it("spreads a team's months instead of bunching them after a block", () => {
+    // Live test: five people, place 3 blocks January, February and December. The search used to hand
+    // team 2 August to November in a row; two in a row is the most the blocks force.
+    const draw = assignMonths(people(5), new Map([["p3", [1, 2, 12]]]), true);
+    const longestRun = (months: number[]) =>
+      months.reduce((acc, m, i) => {
+        const run = i > 0 && months[i - 1] === m - 1 ? acc.run + 1 : 1;
+        return { run, max: Math.max(acc.max, run) };
+      }, { run: 0, max: 0 }).max;
+    const pairs = (months: number[]) => months.filter((m, i) => i > 0 && months[i - 1] === m - 1).length;
+    expect(draw.teams.map((t) => t.months.length)).toEqual([6, 6]);
+    for (const m of [1, 2, 12]) expect(draw.teams[1]!.months).not.toContain(m);
+    expect(Math.max(...draw.teams.map((t) => longestRun(t.months)))).toBe(2);
+    expect(draw.teams.reduce((sum, t) => sum + pairs(t.months), 0)).toBe(3); // the fewest back-to-back months possible
+    expect(draw.overridden).toEqual([]);
   });
 
   it("ignores December blocks when December is not drawn", () => {

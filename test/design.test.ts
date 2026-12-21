@@ -166,6 +166,17 @@ describe("style.css follows DESIGN.md", () => {
     expect(oklch(COLORS.get("night-title")!).hue).toBeGreaterThan(200);
   });
 
+  it("never makes a padded box wider than its parent: width 100% with padding needs border-box", () => {
+    // The desktop result grid was 12px wider than the page and showed a horizontal scroll bar.
+    for (const sheet of SHEETS) {
+      for (const [, selector, body] of read(sheet).matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+        if (/(?<![-\w])width:\s*100%/.test(body!) && /(?<![-\w])padding/.test(body!)) {
+          expect(body, `${sheet} ${selector!.trim()}`).toContain("box-sizing: border-box");
+        }
+      }
+    }
+  });
+
   it("keeps the light theme from glaring: no white page or panel", () => {
     for (const name of ["bg", "bg-mid", "bg-low", "surface", "surface-2"]) {
       const [r, g, b] = channels(COLORS.get(name)!);

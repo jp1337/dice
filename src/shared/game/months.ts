@@ -35,26 +35,43 @@ export function assignMonths(order: readonly string[], blocks: ReadonlyMap<strin
   throw new Error("unreachable: the ideal assignment ignores every block");
 }
 
-// Depth-first through the months in calendar order, trying the ideal team first, then teams 1, 2, ….
-// Failed (month, counts) states are remembered, so an impossible case ends quickly.
+// The best assignment that honours the blocks, or null. Cost, in this order: months back to back for one
+// team (a run of three costs more than two separate pairs), then months off the ideal turn. Dynamic
+// programming over (month, counts per team, last team, run length); ties keep the ideal team, then team 1, 2, ….
 function search(months: number[], p: number, capacity: number[], ideal: (m: number) => number, blocked: Set<number>[]) {
-  const assigned: number[] = [];
+  const ADJACENT = 1000; // above any sum of off-turn months (at most 12)
   const counts = new Array<number>(p).fill(0);
-  const failed = new Set<string>();
-  const step = (m: number): boolean => {
-    if (m === months.length) return true;
-    const key = `${m}:${counts.join(",")}`;
-    if (failed.has(key)) return false;
+  const memo = new Map<string, { cost: number; team: number }>();
+  const best = (m: number, last: number, run: number): number => {
+    if (m === months.length) return 0;
+    const key = `${m}:${last}:${run}:${counts.join(",")}`;
+    const known = memo.get(key);
+    if (known) return known.cost;
     const first = ideal(m);
+    let result = { cost: Infinity, team: -1 };
     for (const k of [first, ...Array.from({ length: p }, (_, i) => i).filter((i) => i !== first)]) {
       if (counts[k]! >= capacity[k]! || blocked[k]!.has(months[m]!)) continue;
+      const nextRun = k === last ? run + 1 : 1;
+      const here = (k === first ? 0 : 1) + (nextRun > 1 ? ADJACENT * 12 ** (nextRun - 2) : 0);
       counts[k]!++;
-      assigned[m] = k;
-      if (step(m + 1)) return true;
+      const cost = here + best(m + 1, k, nextRun);
       counts[k]!--;
+      if (cost < result.cost) result = { cost, team: k };
     }
-    failed.add(key);
-    return false;
+    memo.set(key, result);
+    return result.cost;
   };
-  return step(0) ? assigned : null;
+  if (best(0, -1, 0) === Infinity) return null;
+  // Walk the remembered choices forward.
+  const assigned: number[] = [];
+  let last = -1;
+  let run = 0;
+  for (let m = 0; m < months.length; m++) {
+    const k = memo.get(`${m}:${last}:${run}:${counts.join(",")}`)!.team;
+    assigned[m] = k;
+    counts[k]!++;
+    run = k === last ? run + 1 : 1;
+    last = k;
+  }
+  return assigned;
 }

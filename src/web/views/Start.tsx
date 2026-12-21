@@ -118,7 +118,7 @@ export function StartPage() {
   }, []);
 
   const intro =
-    "Hier würfeln wir gemeinsam aus, in welcher Reihenfolge die Geschenke verteilt werden. Zum Mitmachen meldest du dich mit deinem Discord-Konto an. Das klappt nur, wenn du auf unserem Discord-Server bist.";
+    "Hier würfeln wir gemeinsam aus, in welcher Reihenfolge die Geschenke verteilt werden oder wer welchen Monat organisiert. Zum Mitmachen meldest du dich mit deinem Discord-Konto an. Das klappt nur, wenn du auf unserem Discord-Server bist.";
 
   if (failed) return <p role="alert">Der Server ist gerade nicht erreichbar. Bitte lade die Seite in einer Minute neu.</p>;
   if (me === undefined) return <p role="status">Lädt …</p>;
