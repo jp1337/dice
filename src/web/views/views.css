@@ -1238,6 +1238,7 @@ details[open] > summary::after {
     display: grid;
     max-width: none;
     width: 100%;
+    box-sizing: border-box; /* the padding below stays inside the page instead of a horizontal scroll bar */
     grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
     grid-template-rows: auto minmax(0, 1fr) auto;
     grid-template-areas:

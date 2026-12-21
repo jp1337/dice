@@ -59,10 +59,13 @@ Decided by the operator: blocking is part of this change. Everything below is a 
 - In the lobby every player marks up to `maxBlockedMonths` months (room setting 0–3, default 3;
   0 hides blocking). Only for themselves; locked when the game starts, kept across a reset.
 - A team's blocked months are the union of its members' blocks.
-- Assignment: the round-robin above is the ideal. A search goes through the months in calendar
-  order and gives each month to the first team, in the order ideal team, then team 1, 2, …, that has
-  not blocked it and still has room (month counts as above). It backtracks when it gets stuck. Same
-  input, same result; at most 12 months, so the search is instant.
+- Assignment: the round-robin above is the ideal. Among all assignments that respect the blocks and
+  the month counts above, the search takes the one with the fewest months back to back for one team
+  (a run of three weighs more than two separate pairs), then the fewest months off the ideal turn;
+  ties go to the ideal team, then team 1, 2, …. Same input, same result; at most 12 months, so the
+  search is instant. (Changed 2026-12-21 after the live test: the first version took the first fit
+  in calendar order and gave one team August to November in a row. Without December the ideal itself
+  puts October and November on one team; the search now swaps September and October instead.)
 - No assignment possible (e.g. everyone blocked December): ignore the blocks of the last team and
   search again, then of the last two teams, and so on. An early six means your blocks hold longest.
   The result marks every month given against a block.
