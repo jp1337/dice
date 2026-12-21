@@ -18,6 +18,8 @@ import {
   type RoomView,
   type ServerMessage,
   type Settings,
+  GIFTS_SIX_MESSAGE,
+  MONTHS_SIX_MESSAGE,
   REACTION_INTERVAL_MS,
   REACTION_SLACK_MS,
   clientMessageSchema,
@@ -27,7 +29,7 @@ import {
   patchMeRequestSchema,
   MAX_SIMULATED_PLAYERS,
 } from "../shared/contracts.js";
-import { assignMonths, drawnMonths } from "../shared/game/months.js";
+import { type MonthDraw, assignMonths, drawnMonths } from "../shared/game/months.js";
 import { reduce } from "../shared/game/reduce.js";
 import type { LiveRooms } from "./cleanup.js";
 import type { Config } from "./config.js";
@@ -167,6 +169,21 @@ export function checkSettingsChange(status: GameStatus, settings: Partial<Settin
   }
 }
 
+// A settings change. Switching the draw swaps the six text too, but only while it is still the old draw's
+// default: decided here, so a host with a stale view cannot overwrite a text another host just saved.
+export function mergeSettings(current: Settings, change: Partial<Settings>): Settings {
+  const merged = { ...current, ...change };
+  const defaults = { gifts: GIFTS_SIX_MESSAGE, months: MONTHS_SIX_MESSAGE };
+  if (change.draw && change.draw !== current.draw && change.sixMessage === undefined && current.sixMessage === defaults[current.draw]) {
+    merged.sixMessage = defaults[change.draw];
+  }
+  return merged;
+}
+
+// The finished draw per game state: every commit makes a new GameState, and nothing the draw reads (order,
+// blocks, settings) can change while the game is finished, so one draw serves every audience and every flush.
+const drawCache = new WeakMap<GameState, MonthDraw>();
+
 // Month draw: the stored blocks that count under the room's current settings (lowest months first). Stored
 // blocks are never trimmed, so a host trying settings out in the lobby loses nobody's choice.
 export function allowedBlocks(months: readonly number[], settings: Settings) {
@@ -251,8 +268,14 @@ export function roomView(room: RoomData & Pick<Room, "sockets" | "guests">, audi
     },
     members,
     game: { ...room.game, history },
-    monthDraw: months ? assignMonths(room.game.giftOrder, blocks, room.settings.includeDecember) : null,
+    monthDraw: months ? cachedDraw(room.game, () => assignMonths(room.game.giftOrder, blocks, room.settings.includeDecember)) : null,
   };
+}
+
+function cachedDraw(game: GameState, compute: () => MonthDraw) {
+  let draw = drawCache.get(game);
+  if (!draw) drawCache.set(game, (draw = compute()));
+  return draw;
 }
 
 export function registerRooms(
@@ -656,10 +679,11 @@ export function registerRooms(
       case "update_settings": {
         if (!canModerate) throw forbidden();
         checkSettingsChange(room.game.status, message.settings);
-        return commit(room, { settings: { ...room.settings, ...message.settings } });
+        return commit(room, { settings: mergeSettings(room.settings, message.settings) });
       }
       case "set_blocked_months": {
         lobbyOnly();
+        if (actor.participation !== "player") throw fail("not_a_player", "Nur wer mitwürfelt, kann Monate sperren.");
         const months = [...message.months].sort((a, b) => a - b);
         const unique = new Set(months).size === months.length;
         if (room.settings.draw !== "months" || !unique || allowedBlocks(months, room.settings).length !== months.length)

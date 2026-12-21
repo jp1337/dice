@@ -1,8 +1,8 @@
 // Everything the room views compute from a RoomView: names, permissions for each button, turn order, gift
 // order, the history in words, the result as text. Pure, tested in test/room-view.test.ts. The server
 // decides every action again (spec 7); these only keep buttons from offering what it would refuse.
-import { GIFTS_SIX_MESSAGE, MONTHS_SIX_MESSAGE, MONTH_NAMES, NICKNAME_MAX, ROOM_NAME_MAX, SIX_MESSAGE_MAX, isVisibleText } from "../../shared/constants.js";
-import type { GameEvent, MemberView, RoomView, ServerMessage, Settings, UserId } from "../../shared/contracts.js";
+import { MONTH_NAMES, NICKNAME_MAX, ROOM_NAME_MAX, SIX_MESSAGE_MAX, isVisibleText } from "../../shared/constants.js";
+import type { GameEvent, MemberView, RoomView, ServerMessage, UserId } from "../../shared/contracts.js";
 import { undoReopens } from "../../shared/game/decide.js";
 
 const UNKNOWN = "Unbekannt";
@@ -54,7 +54,7 @@ export function deriveRoom(view: RoomView, online: boolean) {
       react: online && member && room.settings.reactions,
       setOwnParticipation: online && member && lobby,
       editNickname: online && member,
-      blockMonths: online && member && lobby && room.settings.draw === "months" && room.settings.maxBlockedMonths > 0,
+      blockMonths: online && lobby && me?.participation === "player" && room.settings.draw === "months" && room.settings.maxBlockedMonths > 0,
       // Host tools (spec 4.6)
       start: canModerate && lobby && players.length > 0,
       settings: canModerate && lobby,
@@ -180,12 +180,6 @@ export function monthRows(view: RoomView) {
 export function nextBlocks(pending: readonly number[] | null, confirmed: readonly number[], month: number) {
   const base = pending ?? confirmed;
   return base.includes(month) ? base.filter((m) => m !== month) : [...base, month].sort((a, b) => a - b);
-}
-
-// Switching the draw swaps the six text too, but only while nobody changed the other draw's default.
-export function drawSwitch(settings: Settings, draw: Settings["draw"]): Partial<Settings> {
-  const [from, to] = draw === "months" ? [GIFTS_SIX_MESSAGE, MONTHS_SIX_MESSAGE] : [MONTHS_SIX_MESSAGE, GIFTS_SIX_MESSAGE];
-  return settings.sixMessage === from ? { draw, sixMessage: to } : { draw };
 }
 
 // --------------------------------------------------------------------------------------------------

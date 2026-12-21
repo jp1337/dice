@@ -11,8 +11,8 @@ import { parseConfig } from "../src/server/config.js";
 import { runMigrations } from "../src/server/db/migrate.js";
 import { runCleanup } from "../src/server/cleanup.js";
 import { CommandError } from "../src/server/game-commands.js";
-import { GUEST_CONNECTS_PER_MINUTE, MAX_SOCKETS_PER_USER, MAX_STRIKES, MESSAGE_BURST, type Member, NICKNAME_LIMIT_PER_MINUTE, checkSettingsChange, roomView } from "../src/server/rooms.js";
-import { type GameEvent, MAX_CLIENT_MESSAGE_BYTES, NICKNAME_MAX, type RoomView, defaultSettings } from "../src/shared/contracts.js";
+import { GUEST_CONNECTS_PER_MINUTE, MAX_SOCKETS_PER_USER, MAX_STRIKES, MESSAGE_BURST, type Member, NICKNAME_LIMIT_PER_MINUTE, checkSettingsChange, mergeSettings, roomView } from "../src/server/rooms.js";
+import { GIFTS_SIX_MESSAGE, type GameEvent, MAX_CLIENT_MESSAGE_BYTES, MONTHS_SIX_MESSAGE, NICKNAME_MAX, type RoomView, defaultSettings } from "../src/shared/contracts.js";
 import { assignMonths } from "../src/shared/game/months.js";
 import { initialGameState } from "../src/shared/game/reduce.js";
 import { baseEnv, makeApp, ownDatabase } from "./helpers.js";
@@ -168,6 +168,23 @@ describe("month draw view (docs-tech/specs/2026-12-21-month-draw-design.md)", ()
     const blocks = new Map([...room.members].map(([id, m]) => [id, m.blockedMonths.filter((month) => month !== 12)])); // December not drawn
     expect(roomView(room, "guest", config).monthDraw).toEqual(assignMonths(["c", "a", "d", "b"], blocks, false));
     expect(roomView(room, "member", config).monthDraw?.teams.map((t) => t.members)).toEqual([["c", "a"], ["d", "b"]]);
+  });
+
+  it("computes the draw once per game state, not once per audience", () => {
+    const room = roomWith({ draw: "months" }, "finished");
+    const draws = (["host", "moderator", "member", "guest"] as const).map((audience) => roomView(room, audience, config).monthDraw);
+    for (const draw of draws) expect(draw).toBe(draws[0]);
+    room.game = { ...room.game, giftOrder: ["a", "b", "c", "d"] }; // a new state (undo, a new roll) is a new draw
+    expect(roomView(room, "host", config).monthDraw).not.toBe(draws[0]);
+  });
+
+  it("swaps the six text with the draw on the server, only while it is the other draw's default", () => {
+    expect(mergeSettings(defaultSettings, { draw: "months" })).toMatchObject({ draw: "months", sixMessage: MONTHS_SIX_MESSAGE });
+    expect(mergeSettings({ ...defaultSettings, draw: "months", sixMessage: MONTHS_SIX_MESSAGE }, { draw: "gifts" })).toMatchObject({ sixMessage: GIFTS_SIX_MESSAGE });
+    // Another host saved an own text a moment ago: a stale switch must not overwrite it.
+    expect(mergeSettings({ ...defaultSettings, sixMessage: "Juhu, {name}!" }, { draw: "months" }).sixMessage).toBe("Juhu, {name}!");
+    expect(mergeSettings(defaultSettings, { draw: "months", sixMessage: "Eigen" }).sixMessage).toBe("Eigen");
+    expect(mergeSettings(defaultSettings, { draw: "gifts" }).sixMessage).toBe(GIFTS_SIX_MESSAGE);
   });
 
   it("has no draw in a gift room", () => {
@@ -602,6 +619,17 @@ describe.skipIf(!dbUrl)("rooms with PostgreSQL", () => {
       expect((await eventsOf(slug)).map((e) => e.type)).toEqual([]);
       const { rows } = await pool.query("select blocked_months from room_members where user_id = $1", [u1.id]);
       expect(rows[0].blocked_months).toEqual([2, 12]);
+    });
+
+    it("lets only players block months", async () => {
+      const { slug, ch } = await monthsRoom();
+      ch.send({ type: "set_blocked_months", months: [1] }); // the creator is a spectator
+      await until(() => expect(ch.errors).toEqual(["not_a_player"]));
+      expect(ch.state.room.blockedCounts[0]).toBe(0);
+      ch.send({ type: "set_participation", userId: host.id, participation: "player" });
+      ch.send({ type: "set_blocked_months", months: [1] });
+      await until(() => expect(ch.state.room.blockedCounts[0]).toBe(1));
+      expect(slug).toBeTruthy();
     });
 
     it("refuses duplicates, months beyond the limit or not drawn, gift rooms and a running game", async () => {

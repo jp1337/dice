@@ -4,6 +4,7 @@ Newest first. A decision changes by a new row, not by editing an old one.
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-21 | Month draw: the server swaps the six text with the draw (`mergeSettings`), only while it is the old draw's default; only players can block months; the finished draw is computed once per game state | A host with a stale view overwrote another host's text; spectators' blocks counted without a seat in the draw; the draw ran per audience on every flush |
 | 2026-12-21 | Month draw: block counts cover every member, not only players; stored blocks are never trimmed, the current limit and December setting apply when counting and drawing | Final review: a switch to spectator changed the counts by exactly that person's months; trimming lost choices when a host tried settings out |
 | 2026-12-21 | Month draw: the server computes teams and months (`RoomView.monthDraw`) and sends per-month block counts; who blocked what stays in `room_members.blocked_months` and is never sent to others, hosts included. Blocking writes no event | The moderation history and a client-side draw would both have shown names next to blocked months |
 | 2026-12-21 | Month draw: teams from consecutive places (1+2, 3+4), months in turns, extra months to the last teams, leftovers to the first; blocks that make the draw impossible give way from the last team backwards (operator approved the design) | An early six should mean less work and blocks that hold longest; the same rolls always give the same result |

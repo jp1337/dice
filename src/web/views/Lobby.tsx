@@ -6,7 +6,7 @@ import { drawnMonths } from "../../shared/game/months.js";
 import type { ClientMessage, MeResponse, PatchMeRequest, RoomView } from "../../shared/contracts.js";
 import { HowTo } from "../components/HowTo.js";
 import { Switch } from "../components/Toggles.js";
-import { type Derived, cleanText, drawSwitch, nextBlocks, nicknameError, nicknameResponseMessage, sixMessageError } from "../lib/room.js";
+import { type Derived, cleanText, nextBlocks, nicknameError, nicknameResponseMessage, sixMessageError } from "../lib/room.js";
 import { CopyButton } from "./Controls.js";
 import { Participants } from "./Participants.js";
 
@@ -159,11 +159,11 @@ function Settings({ view, d, send }: Props) {
       <fieldset className="stack">
         <legend>Was wird verlost?</legend>
         <label className="check">
-          <input type="radio" name={draw} checked={s.draw === "gifts"} disabled={!d.can.settings} onChange={() => update(drawSwitch(s, "gifts"))} />
+          <input type="radio" name={draw} checked={s.draw === "gifts"} disabled={!d.can.settings} onChange={() => update({ draw: "gifts" })} />
           die Reihenfolge der Geschenke
         </label>
         <label className="check">
-          <input type="radio" name={draw} checked={s.draw === "months"} disabled={!d.can.settings} onChange={() => update(drawSwitch(s, "months"))} />
+          <input type="radio" name={draw} checked={s.draw === "months"} disabled={!d.can.settings} onChange={() => update({ draw: "months" })} />
           die Monate: je zwei Personen pro Monat
         </label>
       </fieldset>
@@ -274,7 +274,10 @@ function BlockMonths({ view, d, send }: Props) {
         Monate sperren
       </h3>
       <p className="hint">
-        Du kannst bis zu {settings.maxBlockedMonths === 1 ? "einen Monat" : `${settings.maxBlockedMonths} Monate`} sperren, in denen du kein Event planen kannst. Die Zahl zeigt, wie oft ein Monat schon gesperrt ist. Namen sieht niemand.
+        {d.me?.participation === "player"
+          ? `Du kannst bis zu ${settings.maxBlockedMonths === 1 ? "einen Monat" : `${settings.maxBlockedMonths} Monate`} sperren, in denen du kein Event planen kannst.`
+          : "Nur wer mitwürfelt, kann Monate sperren."}{" "}
+        Die Zahl zeigt, wie oft ein Monat schon gesperrt ist. Namen sieht niemand.
       </p>
       <div className="month-grid">
         {drawnMonths(settings.includeDecember).map((month) => {

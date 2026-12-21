@@ -2,7 +2,7 @@
 // reconnect), what each viewer may click, history and result texts, the roll animation timing.
 import { NEXT_ROLL_COUNTDOWN_MS, PING_INTERVAL_MS, ROLL_ANIMATION_MS, ROLL_COOLDOWN_MS } from "../src/shared/constants.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { GIFTS_SIX_MESSAGE, MONTHS_SIX_MESSAGE, defaultSettings, patchMeRequestSchema } from "../src/shared/contracts.js";
+import { defaultSettings, patchMeRequestSchema } from "../src/shared/contracts.js";
 import type { GameEvent, MemberView, RoomView, Settings } from "../src/shared/contracts.js";
 import { initialGameState, reduce } from "../src/shared/game/reduce.js";
 import {
@@ -23,7 +23,6 @@ import {
   cleanText,
   createRoomResponseMessage,
   deriveRoom,
-  drawSwitch,
   finalSixOpen,
   errorText,
   giftList,
@@ -697,6 +696,7 @@ describe("review fixes", () => {
       expect(lobby({ maxBlockedMonths: 0 })).toBe(false);
       expect(lobby({ draw: "gifts" })).toBe(false);
       expect(lobby({}, { kind: "guest" })).toBe(false);
+      expect(lobby({}, { kind: "member", userId: CARL, isHost: false, canModerate: false, blockedMonths: [] })).toBe(false); // a spectator
       expect(deriveRoom(makeView({ room: { settings: months }, game: running() }), true).can.blockMonths).toBe(false);
       expect(deriveRoom(makeView({ room: { settings: months } }), false).can.blockMonths).toBe(false);
     });
@@ -714,11 +714,6 @@ describe("review fixes", () => {
       expect(lastGiftText(makeView({ room: { settings: months }, game: running({ giftOrder: [BEN, ANNA] }) }))).toBe("Zuletzt: Anna → Platz 2");
     });
 
-    it("swaps the six text with the mode only while it is the other mode's default", () => {
-      expect(drawSwitch(defaultSettings, "months")).toEqual({ draw: "months", sixMessage: MONTHS_SIX_MESSAGE });
-      expect(drawSwitch({ ...defaultSettings, draw: "months", sixMessage: MONTHS_SIX_MESSAGE }, "gifts")).toEqual({ draw: "gifts", sixMessage: GIFTS_SIX_MESSAGE });
-      expect(drawSwitch({ ...defaultSettings, sixMessage: "Juhu, {name}!" }, "months")).toEqual({ draw: "months" });
-    });
   });
 
   it("guests read 'Ein Host würfelt für' when they do not know the host", () => {
