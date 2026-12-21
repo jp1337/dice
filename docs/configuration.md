@@ -53,7 +53,8 @@ How to get the IDs: [deployment.md](deployment.md#1-discord-application).
 
 The `PRIVACY_*` values change text only. Set them to what actually runs in front of the app and what
 your log rotation and backup jobs actually keep.
-The privacy notice is a draft: check it before going live.
+The privacy notice is a draft: check it before going live, above all the legal basis it names
+(Art. 6(1)(f) GDPR, legitimate interest).
 
 ## Cloudflare Web Analytics
 

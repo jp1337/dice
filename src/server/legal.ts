@@ -100,7 +100,7 @@ ${legal ? contact(legal) : notConfigured}
 <p>Die Daten dienen der Durchführung des Würfelspiels und dem Schutz vor Missbrauch. Die vollständige IP-Adresse verwendet die App nur im Arbeitsspeicher, um zu viele Anfragen zu begrenzen. In die Protokolle schreibt sie die IP-Adresse nur gekürzt.</p>
 
 <h2>Rechtsgrundlage</h2>
-<p><strong>Vom Betreiber zu ergänzen: Rechtsgrundlage für die Spieldaten, die Protokolle und die Schutzdienste.</strong></p>
+<p>Rechtsgrundlage ist Art. 6 Abs. 1 Buchst. f DSGVO (berechtigtes Interesse). Bei den Spieldaten ist das die gemeinsame Verlosung, bei den Protokollen und Schutzdiensten der sichere Betrieb der Seite.</p>
 
 <h2>Anmeldung über Discord</h2>
 <p>Die Anmeldung läuft über Discord (Discord Inc., USA). Dafür wird der Browser auf die Webseite von Discord weitergeleitet. Dort gilt die <a href="https://discord.com/privacy">Datenschutzerklärung von Discord</a>.</p>
