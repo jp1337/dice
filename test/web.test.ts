@@ -182,6 +182,10 @@ it("follows the room's settings", () => {
   expect(guide({ bonusChains: false })).toContain("wieder mit einem Würfel");
   expect(guide({ lastPlayer: "choice" })).toContain("nimmt den letzten Platz direkt");
   expect(guide({ lastPlayer: "auto" })).toContain("bekommt den letzten Platz sofort");
+  // Month draw: places become teams of two and months, explained in one line.
+  expect(guide({ draw: "months" })).toContain("Platz 1 und 2 sind ein Team");
+  expect(guide({ draw: "months" })).not.toContain("Geschenk");
+  expect(guide({})).not.toContain("Team");
   // The guide names the call the server makes: decide.ts rolls with it, app.ts passes node:crypto's.
   expect(guide({})).toContain("crypto.randomInt(1, 7)");
   expect(readFileSync(new URL("../src/shared/game/decide.ts", import.meta.url), "utf8")).toContain("ctx.randomInt(1, 7)");

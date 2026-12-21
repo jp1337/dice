@@ -11,8 +11,9 @@ import { parseConfig } from "../src/server/config.js";
 import { runMigrations } from "../src/server/db/migrate.js";
 import { runCleanup } from "../src/server/cleanup.js";
 import { CommandError } from "../src/server/game-commands.js";
-import { GUEST_CONNECTS_PER_MINUTE, MAX_SOCKETS_PER_USER, MAX_STRIKES, MESSAGE_BURST, type Member, NICKNAME_LIMIT_PER_MINUTE, checkSettingsChange, roomView } from "../src/server/rooms.js";
-import { type GameEvent, MAX_CLIENT_MESSAGE_BYTES, NICKNAME_MAX, type RoomView, defaultSettings } from "../src/shared/contracts.js";
+import { GUEST_CONNECTS_PER_MINUTE, MAX_SOCKETS_PER_USER, MAX_STRIKES, MESSAGE_BURST, type Member, NICKNAME_LIMIT_PER_MINUTE, checkSettingsChange, mergeSettings, roomView } from "../src/server/rooms.js";
+import { GIFTS_SIX_MESSAGE, type GameEvent, MAX_CLIENT_MESSAGE_BYTES, MONTHS_SIX_MESSAGE, NICKNAME_MAX, type RoomView, defaultSettings } from "../src/shared/contracts.js";
+import { assignMonths } from "../src/shared/game/months.js";
 import { initialGameState } from "../src/shared/game/reduce.js";
 import { baseEnv, makeApp, ownDatabase } from "./helpers.js";
 import { Client, HOST_ID, ORIGIN, type User, env, makeUser as makeUserIn, newDiscordId, until } from "./ws.js";
@@ -37,6 +38,7 @@ describe("guest view (spec 4.8)", () => {
       isSimulated: false,
       participation,
       isCohost: false,
+      blockedMonths: [],
     });
     const history: GameEvent[] = [
       { seq: 1, type: "participation_changed", actorUserId: "h", payload: { userId: "s", participation: "spectator" }, createdAt: "2026-12-01T18:00:00.000Z" },
@@ -90,6 +92,7 @@ describe("same names (spec: nicknames)", () => {
       isSimulated: false,
       participation,
       isCohost: false,
+      blockedMonths: [],
     });
     const room: Parameters<typeof roomView>[0] = {
       id: "r",
@@ -112,6 +115,80 @@ describe("same names (spec: nicknames)", () => {
     const names = (audience: "host" | "guest") => Object.fromEntries(roomView(room, audience, config).members.map((m) => [m.userId, m.displayName]));
     expect(names("host")).toEqual({ a: "Anna", b: "anna (3)", c: "Anna (2)", d: "Bob" });
     expect(names("guest")).toEqual({ b: "anna (3)", c: "Anna (2)", d: "Bob" }); // the hidden first Anna still counts
+  });
+});
+
+describe("month draw view (docs-tech/specs/2026-12-21-month-draw-design.md)", () => {
+  const config = parseConfig({ ...baseEnv, ...env });
+  const member = (userId: string, participation: "player" | "spectator", blockedMonths: number[]): Member => ({
+    userId,
+    discordId: newDiscordId(),
+    username: `user-${userId}`,
+    displayName: `Name ${userId}`,
+    nickname: null,
+    avatarHash: null,
+    isSimulated: false,
+    participation,
+    isCohost: false,
+    blockedMonths,
+  });
+  const roomWith = (settings: Partial<typeof defaultSettings>, status: "lobby" | "finished"): Parameters<typeof roomView>[0] => ({
+    id: "r",
+    slug: "s",
+    name: "Monate",
+    isTest: false,
+    settings: { ...defaultSettings, ...settings },
+    isPublic: true,
+    members: new Map([
+      ["a", member("a", "player", [1, 12])],
+      ["b", member("b", "player", [12])],
+      ["c", member("c", "player", [])],
+      ["d", member("d", "player", [6])],
+      ["x", member("x", "spectator", [12])],
+    ]),
+    sockets: new Map(),
+    guests: new Set(),
+    events: [],
+    game: { ...initialGameState(), status, giftOrder: status === "finished" ? ["c", "a", "d", "b"] : [] },
+  });
+
+  it("counts everyone's blocks per month, without names, whatever their participation", () => {
+    const room = roomWith({ draw: "months" }, "lobby");
+    const view = roomView(room, "host", config);
+    expect(view.room.blockedCounts).toEqual([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 3]);
+    // Switching someone to spectator must not reveal their months through a change in the counts.
+    room.members.get("b")!.participation = "spectator";
+    expect(roomView(room, "host", config).room.blockedCounts).toEqual(view.room.blockedCounts);
+    expect(JSON.stringify(view)).not.toContain("blockedMonths");
+    expect(view.monthDraw).toBeNull();
+  });
+
+  it("carries the finished draw from the order of sixes and the blocks", () => {
+    const room = roomWith({ draw: "months", includeDecember: false }, "finished");
+    const blocks = new Map([...room.members].map(([id, m]) => [id, m.blockedMonths.filter((month) => month !== 12)])); // December not drawn
+    expect(roomView(room, "guest", config).monthDraw).toEqual(assignMonths(["c", "a", "d", "b"], blocks, false));
+    expect(roomView(room, "member", config).monthDraw?.teams.map((t) => t.members)).toEqual([["c", "a"], ["d", "b"]]);
+  });
+
+  it("computes the draw once per game state, not once per audience", () => {
+    const room = roomWith({ draw: "months" }, "finished");
+    const draws = (["host", "moderator", "member", "guest"] as const).map((audience) => roomView(room, audience, config).monthDraw);
+    for (const draw of draws) expect(draw).toBe(draws[0]);
+    room.game = { ...room.game, giftOrder: ["a", "b", "c", "d"] }; // a new state (undo, a new roll) is a new draw
+    expect(roomView(room, "host", config).monthDraw).not.toBe(draws[0]);
+  });
+
+  it("swaps the six text with the draw on the server, only while it is the other draw's default", () => {
+    expect(mergeSettings(defaultSettings, { draw: "months" })).toMatchObject({ draw: "months", sixMessage: MONTHS_SIX_MESSAGE });
+    expect(mergeSettings({ ...defaultSettings, draw: "months", sixMessage: MONTHS_SIX_MESSAGE }, { draw: "gifts" })).toMatchObject({ sixMessage: GIFTS_SIX_MESSAGE });
+    // Another host saved an own text a moment ago: a stale switch must not overwrite it.
+    expect(mergeSettings({ ...defaultSettings, sixMessage: "Juhu, {name}!" }, { draw: "months" }).sixMessage).toBe("Juhu, {name}!");
+    expect(mergeSettings(defaultSettings, { draw: "months", sixMessage: "Eigen" }).sixMessage).toBe("Eigen");
+    expect(mergeSettings(defaultSettings, { draw: "gifts" }).sixMessage).toBe(GIFTS_SIX_MESSAGE);
+  });
+
+  it("has no draw in a gift room", () => {
+    expect(roomView(roomWith({}, "finished"), "host", config).monthDraw).toBeNull();
   });
 });
 
@@ -350,7 +427,7 @@ describe.skipIf(!dbUrl)("rooms with PostgreSQL", () => {
         [b.id, "player", true],
         [c.id, "player", true],
       ]);
-      expect(cb.state.viewer).toEqual({ kind: "member", userId: b.id, isHost: false, canModerate: false });
+      expect(cb.state.viewer).toEqual({ kind: "member", userId: b.id, isHost: false, canModerate: false, blockedMonths: [] });
       expect(cb.state.room).toMatchObject({ slug, name: "Jahresabschluss", status: "lobby", isPublic: true });
       expect(cb.member(a.id)).toMatchObject({ displayName: "Erika", avatarUrl: `/avatars/${a.id}/${"b".repeat(32)}`, isHost: false });
       expect(cb.member(host.id)?.isHost).toBe(true);
@@ -386,7 +463,7 @@ describe.skipIf(!dbUrl)("rooms with PostgreSQL", () => {
       await until(() => expect(ch.member(user.id)?.connected).toBe(false));
       cu = await connect(slug, user);
       expect(cu.member(user.id)).toMatchObject({ isCohost: true, participation: "spectator", connected: true });
-      expect(cu.state.viewer).toEqual({ kind: "member", userId: user.id, isHost: false, canModerate: true });
+      expect(cu.state.viewer).toEqual({ kind: "member", userId: user.id, isHost: false, canModerate: true, blockedMonths: [] });
     });
 
     it("makes a latecomer to a running game a spectator and allows only reactions to change outside the lobby", async () => {
@@ -514,6 +591,118 @@ describe.skipIf(!dbUrl)("rooms with PostgreSQL", () => {
       expect((await pool.query("select nickname from users where id = $1", [user.id])).rows[0].nickname).toBeNull();
       expect(ch.state.game.history.map((e) => e.type)).toEqual(["nickname_reset"]);
       expect(cu.state.game.history).toEqual([]);
+    });
+  });
+
+  describe("month draw", () => {
+    const monthsRoom = async () => {
+      const slug = await newRoom(host);
+      const ch = await connect(slug, host);
+      ch.send({ type: "update_settings", settings: { draw: "months" } });
+      await until(() => expect(ch.state.room.settings.draw).toBe("months"));
+      return { slug, ch };
+    };
+
+    it("lets everyone block their own months in the lobby; others see counts, no names, no event", async () => {
+      const { slug, ch } = await monthsRoom();
+      const [u1, u2] = [await makeUser(), await makeUser()];
+      const c1 = await connect(slug, u1);
+      const c2 = await connect(slug, u2);
+      c1.send({ type: "set_blocked_months", months: [12, 2] });
+      await until(() => expect(c1.state.viewer).toMatchObject({ blockedMonths: [2, 12] }));
+      await until(() => expect(c2.state.room.blockedCounts).toEqual([0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]));
+      expect(c2.state.viewer).toMatchObject({ blockedMonths: [] });
+      for (const client of [ch, c2]) {
+        const raw = JSON.stringify(client.state);
+        expect(raw.match(/blockedMonths/g)).toHaveLength(1); // the viewer's own only
+      }
+      expect((await eventsOf(slug)).map((e) => e.type)).toEqual([]);
+      const { rows } = await pool.query("select blocked_months from room_members where user_id = $1", [u1.id]);
+      expect(rows[0].blocked_months).toEqual([2, 12]);
+    });
+
+    it("lets only players block months", async () => {
+      const { slug, ch } = await monthsRoom();
+      ch.send({ type: "set_blocked_months", months: [1] }); // the creator is a spectator
+      await until(() => expect(ch.errors).toEqual(["not_a_player"]));
+      expect(ch.state.room.blockedCounts[0]).toBe(0);
+      ch.send({ type: "set_participation", userId: host.id, participation: "player" });
+      ch.send({ type: "set_blocked_months", months: [1] });
+      await until(() => expect(ch.state.room.blockedCounts[0]).toBe(1));
+      expect(slug).toBeTruthy();
+    });
+
+    it("refuses duplicates, months beyond the limit or not drawn, gift rooms and a running game", async () => {
+      const { slug, ch } = await monthsRoom();
+      const user = await makeUser();
+      const cu = await connect(slug, user);
+      cu.send({ type: "set_blocked_months", months: [1, 1] });
+      ch.send({ type: "update_settings", settings: { maxBlockedMonths: 1, includeDecember: false } });
+      await until(() => expect(cu.state.room.settings.maxBlockedMonths).toBe(1));
+      cu.send({ type: "set_blocked_months", months: [1, 2] });
+      cu.send({ type: "set_blocked_months", months: [12] });
+      cu.send({ type: "set_blocked_months", months: [1, 2, 3, 4] });
+      ch.send({ type: "update_settings", settings: { draw: "gifts" } });
+      await until(() => expect(cu.state.room.settings.draw).toBe("gifts"));
+      cu.send({ type: "set_blocked_months", months: [3] });
+      // Two sockets: the host's switch back could otherwise reach the server first and make [3] valid.
+      await until(() => expect(cu.errors).toHaveLength(5));
+      ch.send({ type: "update_settings", settings: { draw: "months" } });
+      await until(() => expect(cu.state.room.settings.draw).toBe("months"));
+      ch.send({ type: "start" });
+      await until(() => expect(cu.state.room.status).toBe("running"));
+      cu.send({ type: "set_blocked_months", months: [3] });
+      // A message the schema refuses is answered at once, the others after the room queue: compare as sets.
+      await until(() => expect(cu.errors.toSorted()).toEqual(["invalid_message", "invalid_months", "invalid_months", "invalid_months", "invalid_months", "not_in_lobby"]));
+      expect(cu.state.viewer).toMatchObject({ blockedMonths: [] });
+    });
+
+    it("applies a lower limit or December leaving the draw without losing the stored blocks", async () => {
+      const { slug, ch } = await monthsRoom();
+      const user = await makeUser();
+      const cu = await connect(slug, user);
+      cu.send({ type: "set_blocked_months", months: [12, 3, 5] });
+      await until(() => expect(cu.state.viewer).toMatchObject({ blockedMonths: [3, 5, 12] }));
+      ch.send({ type: "update_settings", settings: { includeDecember: false } });
+      await until(() => expect(cu.state.viewer).toMatchObject({ blockedMonths: [3, 5] }));
+      ch.send({ type: "update_settings", settings: { maxBlockedMonths: 1 } });
+      await until(() => expect(cu.state.viewer).toMatchObject({ blockedMonths: [3] }));
+      expect(cu.state.room.blockedCounts).toEqual([0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+      const { rows } = await pool.query("select blocked_months from room_members where user_id = $1", [user.id]);
+      expect(rows[0].blocked_months).toEqual([3, 5, 12]); // a host trying settings out loses nobody's choice
+      ch.send({ type: "update_settings", settings: { maxBlockedMonths: 3, includeDecember: true } });
+      await until(() => expect(cu.state.viewer).toMatchObject({ blockedMonths: [3, 5, 12] }));
+    });
+
+    it("draws the months when the game finishes, also after a reload", async () => {
+      const { slug, ch } = await monthsRoom();
+      const users = [await makeUser(), await makeUser(), await makeUser(), await makeUser()];
+      const cs = await Promise.all(users.map((u) => connect(slug, u)));
+      cs[1]!.send({ type: "set_blocked_months", months: [1] });
+      await until(() => expect(ch.state.room.blockedCounts[0]).toBe(1));
+      for (const c of [ch, ...cs]) await c.close();
+      await until(async () => expect(app.live.roomIds()).not.toContain(await roomIdOf(slug)));
+      const [a, b, c, d] = users.map((u) => u.id);
+      const events: [string, object][] = [["game_started", { order: [a, b, c, d] }]];
+      for (const id of [a, b, c, d]) events.push(["rolled", { userId: id, dice: [6] }], ["continued", {}]);
+      events.pop();
+      await pool.query(
+        `insert into game_events (room_id, seq, type, actor_user_id, payload)
+         select r.id, e.ord, e.type, $2, e.payload from rooms r, jsonb_to_recordset($3::jsonb) as e(ord int, type text, payload jsonb) where r.slug = $1`,
+        [slug, host.id, JSON.stringify(events.map(([type, payload], i) => ({ ord: i + 1, type, payload })))],
+      );
+      const viewer = await connect(slug, users[0]!);
+      expect(viewer.state.room.status).toBe("finished");
+      expect(viewer.state.monthDraw).toEqual(assignMonths([a!, b!, c!, d!], new Map([[b!, [1]]]), true));
+      expect(viewer.state.monthDraw?.teams[0]?.months).not.toContain(1);
+    });
+
+    it("loads a room stored before the month draw as a gift room", async () => {
+      const slug = await newRoom(host);
+      await pool.query("update rooms set settings = settings - 'draw' - 'includeDecember' - 'maxBlockedMonths' where slug = $1", [slug]);
+      const ch = await connect(slug, host);
+      expect(ch.state.room.settings).toMatchObject({ draw: "gifts", includeDecember: true, maxBlockedMonths: 3 });
+      expect(ch.state.monthDraw).toBeNull();
     });
   });
 

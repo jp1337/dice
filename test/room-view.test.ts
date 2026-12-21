@@ -3,7 +3,7 @@
 import { NEXT_ROLL_COUNTDOWN_MS, PING_INTERVAL_MS, ROLL_ANIMATION_MS, ROLL_COOLDOWN_MS } from "../src/shared/constants.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultSettings, patchMeRequestSchema } from "../src/shared/contracts.js";
-import type { GameEvent, MemberView, RoomView } from "../src/shared/contracts.js";
+import type { GameEvent, MemberView, RoomView, Settings } from "../src/shared/contracts.js";
 import { initialGameState, reduce } from "../src/shared/game/reduce.js";
 import {
   BACKOFF_CAP_MS,
@@ -30,6 +30,8 @@ import {
   lastGiftText,
   rollCaption,
   latecomers,
+  nextBlocks,
+  monthRows,
   nicknameError,
   nicknameResponseMessage,
   pickOption,
@@ -59,14 +61,15 @@ function ev<T extends GameEvent["type"]>(type: T, payload: Extract<GameEvent, { 
 
 function makeView(over: { game?: Partial<RoomView["game"]>; room?: Partial<RoomView["room"]>; viewer?: RoomView["viewer"]; members?: MemberView[] } = {}): RoomView {
   return {
-    room: { slug: SLUG, name: "Weihnachten", isTest: false, status: over.game?.status ?? "lobby", settings: defaultSettings, isPublic: true, ...over.room },
+    room: { slug: SLUG, name: "Weihnachten", isTest: false, status: over.game?.status ?? "lobby", settings: defaultSettings, isPublic: true, blockedCounts: new Array(12).fill(0), ...over.room },
     members: over.members ?? [member(HOST, "Hanna", { isHost: true, participation: "spectator" }), member(ANNA, "Anna"), member(BEN, "Ben"), member(CARL, "Carl", { participation: "spectator" })],
     game: { ...initialGameState(), ...over.game },
-    viewer: over.viewer ?? { kind: "member", userId: ANNA, isHost: false, canModerate: false },
+    monthDraw: null,
+    viewer: over.viewer ?? { kind: "member", userId: ANNA, isHost: false, canModerate: false, blockedMonths: [] },
   };
 }
-const asHost: RoomView["viewer"] = { kind: "member", userId: HOST, isHost: true, canModerate: true };
-const asCohost: RoomView["viewer"] = { kind: "member", userId: CARL, isHost: false, canModerate: true };
+const asHost: RoomView["viewer"] = { kind: "member", userId: HOST, isHost: true, canModerate: true, blockedMonths: [] };
+const asCohost: RoomView["viewer"] = { kind: "member", userId: CARL, isHost: false, canModerate: true, blockedMonths: [] };
 const running = (game: Partial<RoomView["game"]> = {}) => ({ status: "running" as const, round: 1, turnOrder: [ANNA, BEN], activeUserId: ANNA, ...game });
 
 describe("routes", () => {
@@ -336,7 +339,7 @@ describe("what a viewer may click", () => {
   });
 
   it("everyone else sees whose turn it is and may react, unless the room switched reactions off", () => {
-    const view = makeView({ game: running(), viewer: { kind: "member", userId: BEN, isHost: false, canModerate: false } });
+    const view = makeView({ game: running(), viewer: { kind: "member", userId: BEN, isHost: false, canModerate: false, blockedMonths: [] } });
     expect(deriveRoom(view, true)).toMatchObject({ can: { roll: false, react: true } });
     expect(turnText(view, BEN)).toBe("Am Zug: Anna");
     expect(deriveRoom({ ...view, room: { ...view.room, settings: { ...defaultSettings, reactions: false } } }, true).can.react).toBe(false);
@@ -659,6 +662,58 @@ describe("review fixes", () => {
   it("names the newest gift in one line", () => {
     expect(lastGiftText(makeView({ game: running() }))).toBeNull();
     expect(lastGiftText(makeView({ game: running({ giftOrder: [BEN, ANNA] }) }))).toBe("Zuletzt: Anna → Geschenk Nr. 2");
+  });
+
+  describe("month draw", () => {
+    const months: Settings = { ...defaultSettings, draw: "months", includeDecember: false };
+    const done = makeView({
+      room: { name: "Monate", settings: months },
+      game: { status: "finished", giftOrder: [BEN, ANNA, CARL, HOST] },
+    });
+    const draw: RoomView["monthDraw"] = {
+      teams: [
+        { members: [BEN, ANNA], months: [1, 3, 5, 7, 9, 11] },
+        { members: [CARL, HOST], months: [2, 4, 6, 8, 10] },
+      ],
+      overridden: [4],
+    };
+
+    it("lists each month with its team, and marks a month given against a block", () => {
+      const view = { ...done, monthDraw: draw };
+      expect(monthRows(view).slice(0, 4)).toEqual([
+        { month: 1, name: "Januar", names: "Ben, Anna", overridden: false },
+        { month: 2, name: "Februar", names: "Carl, Hanna", overridden: false },
+        { month: 3, name: "März", names: "Ben, Anna", overridden: false },
+        { month: 4, name: "April", names: "Carl, Hanna", overridden: true },
+      ]);
+      expect(monthRows(view)).toHaveLength(11);
+      expect(resultText(view).split("\n").slice(0, 6)).toEqual(["Monate: Monate", "Januar: Ben, Anna", "Februar: Carl, Hanna", "März: Ben, Anna", "April: Carl, Hanna (trotz Sperre)", "Mai: Ben, Anna"]);
+    });
+
+    it("lets members block months only in a months lobby with a limit", () => {
+      const lobby = (settings: Partial<typeof months>, viewer?: RoomView["viewer"]) => deriveRoom(makeView({ room: { settings: { ...months, ...settings } }, ...(viewer && { viewer }) }), true).can.blockMonths;
+      expect(lobby({})).toBe(true);
+      expect(lobby({ maxBlockedMonths: 0 })).toBe(false);
+      expect(lobby({ draw: "gifts" })).toBe(false);
+      expect(lobby({}, { kind: "guest" })).toBe(false);
+      expect(lobby({}, { kind: "member", userId: CARL, isHost: false, canModerate: false, blockedMonths: [] })).toBe(false); // a spectator
+      expect(deriveRoom(makeView({ room: { settings: months }, game: running() }), true).can.blockMonths).toBe(false);
+      expect(deriveRoom(makeView({ room: { settings: months } }), false).can.blockMonths).toBe(false);
+    });
+
+    it("builds the next blocks on taps the server has not confirmed yet", () => {
+      // Three quick taps on a slow connection: each builds on the one before, not on the stale state.
+      let pending: number[] | null = null;
+      for (const month of [1, 2, 3]) pending = nextBlocks(pending, [], month);
+      expect(pending).toEqual([1, 2, 3]);
+      expect(nextBlocks([1, 2, 3], [], 2)).toEqual([1, 3]);
+      expect(nextBlocks(null, [4], 4)).toEqual([]);
+    });
+
+    it("names the newest place instead of a gift", () => {
+      expect(lastGiftText(makeView({ room: { settings: months }, game: running({ giftOrder: [BEN, ANNA] }) }))).toBe("Zuletzt: Anna → Platz 2");
+    });
+
   });
 
   it("guests read 'Ein Host würfelt für' when they do not know the host", () => {

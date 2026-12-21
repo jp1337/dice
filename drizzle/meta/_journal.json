@@ -29,6 +29,13 @@
       "when": 1795628492213,
       "tag": "0003_drop_watch_token",
       "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797882233788,
+      "tag": "0004_blocked_months",
+      "breakpoints": true
     }
   ]
 }

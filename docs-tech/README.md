@@ -16,6 +16,7 @@ A page in doubt: would a stranger running dice need it? Yes → `docs/`. Only th
 | [dependencies.md](dependencies.md) | Renovate policy |
 | [personal-data.md](personal-data.md) | Hooks, the personal-data denylist, worktrees |
 | [decisions.md](decisions.md) | Decisions and why |
+| [specs/](specs/2026-12-21-month-draw-design.md), [plans/](plans/2026-12-21-month-draw.md) | Feature designs and their implementation plans |
 
 Diagrams: draw.io only, never Mermaid. None yet; when the first one comes, copy OpenWhistle's
 `scripts/render_diagrams.py` pipeline (source in `docs-tech/_diagrams/`, committed light and dark SVG).

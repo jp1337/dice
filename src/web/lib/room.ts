@@ -1,7 +1,7 @@
 // Everything the room views compute from a RoomView: names, permissions for each button, turn order, gift
 // order, the history in words, the result as text. Pure, tested in test/room-view.test.ts. The server
 // decides every action again (spec 7); these only keep buttons from offering what it would refuse.
-import { NICKNAME_MAX, ROOM_NAME_MAX, SIX_MESSAGE_MAX, isVisibleText } from "../../shared/constants.js";
+import { MONTH_NAMES, NICKNAME_MAX, ROOM_NAME_MAX, SIX_MESSAGE_MAX, isVisibleText } from "../../shared/constants.js";
 import type { GameEvent, MemberView, RoomView, ServerMessage, UserId } from "../../shared/contracts.js";
 import { undoReopens } from "../../shared/game/decide.js";
 
@@ -54,6 +54,7 @@ export function deriveRoom(view: RoomView, online: boolean) {
       react: online && member && room.settings.reactions,
       setOwnParticipation: online && member && lobby,
       editNickname: online && member,
+      blockMonths: online && lobby && me?.participation === "player" && room.settings.draw === "months" && room.settings.maxBlockedMonths > 0,
       // Host tools (spec 4.6)
       start: canModerate && lobby && players.length > 0,
       settings: canModerate && lobby,
@@ -145,7 +146,9 @@ export function rollCaption(view: RoomView, myId: UserId | null, busy: boolean) 
 export function lastGiftText(view: RoomView) {
   const gifts = view.game.giftOrder;
   const last = gifts.at(-1);
-  return last ? `Zuletzt: ${namesOf(view).name(last)} → Geschenk Nr. ${gifts.length}` : null;
+  if (!last) return null;
+  const place = view.room.settings.draw === "months" ? `Platz ${gifts.length}` : `Geschenk Nr. ${gifts.length}`;
+  return `Zuletzt: ${namesOf(view).name(last)} → ${place}`;
 }
 
 // A person chosen in a list. A choice that left the list is gone, never replaced by someone else.
@@ -154,8 +157,29 @@ export function pickOption<T extends { userId: UserId }>(options: readonly T[], 
 }
 
 export function resultText(view: RoomView) {
+  if (view.room.settings.draw === "months") {
+    const lines = monthRows(view).map((r) => `${r.name}: ${r.names}${r.overridden ? " (trotz Sperre)" : ""}`);
+    return [`Monate: ${view.room.name}`, ...lines].join("\n");
+  }
   const lines = giftList(view).map((gift) => `${gift.place}. ${gift.name}`);
   return [`Geschenk-Reihenfolge: ${view.room.name}`, ...lines].join("\n");
+}
+
+// Month draw result: one row per drawn month with its team, in calendar order.
+export function monthRows(view: RoomView) {
+  const draw = view.monthDraw;
+  if (!draw) return [];
+  const { name } = namesOf(view);
+  return draw.teams
+    .flatMap((team) => team.months.map((month) => ({ month, name: MONTH_NAMES[month - 1]!, names: team.members.map(name).join(", "), overridden: draw.overridden.includes(month) })))
+    .sort((a, b) => a.month - b.month);
+}
+
+// The blocks to send for a tap: built on the taps still waiting for the server, so quick taps on a slow
+// connection add up instead of each starting again from the last confirmed state.
+export function nextBlocks(pending: readonly number[] | null, confirmed: readonly number[], month: number) {
+  const base = pending ?? confirmed;
+  return base.includes(month) ? base.filter((m) => m !== month) : [...base, month].sort((a, b) => a - b);
 }
 
 // --------------------------------------------------------------------------------------------------

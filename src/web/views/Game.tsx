@@ -19,7 +19,8 @@ type Room = ReturnType<typeof useRoom>;
 type Props = { view: RoomView; d: Derived; room: Room };
 type Option = { userId: string; name: string };
 
-export const RESET_QUESTION = "Raum zurück in die Lobby setzen? Die Geschenk-Reihenfolge verschwindet dann für alle.";
+export const resetQuestion = (view: RoomView) =>
+  `Raum zurück in die Lobby setzen? Die ${view.room.settings.draw === "months" ? "Reihenfolge" : "Geschenk-Reihenfolge"} verschwindet dann für alle.`;
 
 // Nothing is preselected, and a person who leaves the list clears the choice (pickOption).
 function PickAndAct({ label, options, action, confirm }: { label: string; options: Option[]; action: (userId: string) => void; confirm?: (name: string) => string }) {
@@ -132,7 +133,7 @@ function MoreHostTools({ view, d, room }: Props) {
         <RoomLink view={view} d={d} send={send} />
         <span className="row">
           <ConfirmButton label="Spiel beenden" question="Spiel wirklich beenden?" disabled={!can.end} className="danger" onConfirm={() => send({ type: "end" })} />
-          <ConfirmButton label="Zurück in die Lobby" question={RESET_QUESTION} disabled={!can.reset} className="danger" onConfirm={() => send({ type: "reset" })} />
+          <ConfirmButton label="Zurück in die Lobby" question={resetQuestion(view)} disabled={!can.reset} className="danger" onConfirm={() => send({ type: "reset" })} />
         </span>
       </div>
     </details>
@@ -171,7 +172,7 @@ export function GiftOrder({ view }: { view: RoomView }) {
     <section className="panel stack gifts-panel" aria-labelledby="gifts">
       <h2 id="gifts">
         <span className="icon" aria-hidden="true">🎁</span>
-        Geschenk-Reihenfolge
+        {view.room.settings.draw === "months" ? "Reihenfolge" : "Geschenk-Reihenfolge"}
       </h2>
       {gifts.length === 0 ? (
         <p className="hint">Noch hat niemand eine 6.</p>

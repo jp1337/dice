@@ -61,6 +61,13 @@ The gift order so far is visible to everyone throughout.
 | R6 | Six banner text template, editable in the lobby: `{name} hat eine 6 gewürfelt und bekommt Geschenk Nr. {platz}!` | `sixMessage` |
 | | Emoji reactions allowed in the room | `reactions: true` |
 
+## Month draw
+
+A room can draw months instead of a gift order (`draw: "months"`): teams of two from the order of sixes,
+months handed out in turns, December optional (`includeDecember`), up to `maxBlockedMonths` (0–3) blocked
+months per person. The server computes the result (`RoomView.monthDraw`); others see only block counts.
+Rules and reasons: [specs/2026-12-21-month-draw-design.md](specs/2026-12-21-month-draw-design.md).
+
 ## Fairness
 
 - Only the server draws the start order; nobody sets or redraws it once running.
