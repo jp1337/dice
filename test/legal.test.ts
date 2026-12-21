@@ -105,6 +105,7 @@ describe("Datenschutzhinweis", () => {
       "Reaktionen",
       "gesperrte Monate",
       "wie oft ein Monat gesperrt ist",
+      "In welchem Team du bist",
       "außer das Team besteht nur aus einer Person",
       "localStorage",
       "kein Tracking",

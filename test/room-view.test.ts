@@ -39,6 +39,7 @@ import {
   roomNameError,
   sixBannerValues,
   sixMessageError,
+  teamList,
   turnList,
   turnText,
 } from "../src/web/lib/room.js";
@@ -51,7 +52,7 @@ const [HOST, ANNA, BEN, CARL, SIM] = [1, 2, 3, 4, 5].map(id) as [string, string,
 const SLUG = "AbCdEfGhIjKlMnOp";
 
 function member(userId: string, displayName: string, extra: Partial<MemberView> = {}): MemberView {
-  return { userId, displayName, avatarUrl: null, participation: "player", isHost: false, isCohost: false, isSimulated: false, connected: true, ...extra };
+  return { userId, displayName, avatarUrl: null, participation: "player", isHost: false, isCohost: false, isSimulated: false, connected: true, team: null, ...extra };
 }
 
 let seq = 0;
@@ -699,6 +700,33 @@ describe("review fixes", () => {
       expect(lobby({}, { kind: "member", userId: CARL, isHost: false, canModerate: false, blockedMonths: [] })).toBe(false); // a spectator
       expect(deriveRoom(makeView({ room: { settings: months }, game: running() }), true).can.blockMonths).toBe(false);
       expect(deriveRoom(makeView({ room: { settings: months } }), false).can.blockMonths).toBe(false);
+    });
+
+    it("lists the teams by number with the people still without one", () => {
+      const members = [member(HOST, "Hanna", { participation: "spectator" }), member(ANNA, "Anna", { team: 3 }), member(BEN, "Ben", { team: 1 }), member(CARL, "Carl"), member(SIM, "Dora", { team: 3 })];
+      const list = teamList(makeView({ members, room: { settings: months } }));
+      expect(list.teams.map((t) => [t.team, t.members.map((m) => m.displayName)])).toEqual([[1, ["Ben"]], [3, ["Anna", "Dora"]]]);
+      expect(list.without.map((m) => m.displayName)).toEqual(["Carl"]);
+      expect(teamList(makeView({ room: { settings: months } })).teams).toEqual([]);
+    });
+
+    it("offers team changes to hosts in a months lobby only", () => {
+      const can = (settings: Settings, viewer: RoomView["viewer"], game = {}) => deriveRoom(makeView({ room: { settings }, viewer, game }), true).can.setTeams;
+      expect(can(months, asHost)).toBe(true);
+      expect(can(months, asCohost)).toBe(true);
+      expect(can(months, { kind: "guest" })).toBe(false);
+      expect(can(defaultSettings, asHost)).toBe(false);
+      expect(can(months, asHost, running())).toBe(false);
+    });
+
+    it("names team changes in the hosts' history", () => {
+      const history = [ev("teams_drawn", {}), ev("team_set", { userId: ANNA, team: 2 }), ev("team_set", { userId: BEN, team: null }), ev("teams_cleared", {})];
+      expect(historyLines(makeView({ game: { history }, viewer: asHost }), true).map((l) => l.text).reverse()).toEqual([
+        "Hanna lost die Teams aus",
+        "Hanna setzt Anna in Team 2",
+        "Hanna nimmt Ben aus dem Team",
+        "Hanna löst die Teams auf",
+      ]);
     });
 
     it("builds the next blocks on taps the server has not confirmed yet", () => {

@@ -2,22 +2,19 @@
 // sixes. Pure; the server runs it because the blocks behind it are private.
 
 import { DEFAULT_TEAM_SIZE } from "../constants.js";
+import { type Teams, formTeams, teamsByPlace } from "./teams.js";
 
 export type MonthTeam = { members: string[]; months: number[] }; // months ascending, 1 = January
 export type MonthDraw = { teams: MonthTeam[]; overridden: number[] }; // overridden: months given against a block, unless the team is one person: the mark would name them
 
 export const drawnMonths = (includeDecember: boolean) => Array.from({ length: includeDecember ? 12 : 11 }, (_, i) => i + 1);
 
-export function assignMonths(order: readonly string[], blocks: ReadonlyMap<string, readonly number[]>, includeDecember: boolean, teamSize = DEFAULT_TEAM_SIZE): MonthDraw {
+// teams: set in the lobby, else formed from the places by teamSize.
+export function assignMonths(order: readonly string[], blocks: ReadonlyMap<string, readonly number[]>, includeDecember: boolean, teamSize = DEFAULT_TEAM_SIZE, teams: Teams = new Map()): MonthDraw {
   const months = drawnMonths(includeDecember);
-  const n = order.length;
-  if (n === 0) return { teams: [], overridden: [] };
-  // As many teams as bring them closest to teamSize (9 people by 5: 5 + 4, not one team of 9), one per month at most.
-  const p = Math.min(Math.max(1, Math.floor((n + Math.floor((teamSize - 1) / 2)) / teamSize)), months.length);
-  // Consecutive places form a team (by two: 1+2, 3+4, …); leftovers join team 1, 2, … in turn.
-  const size = Math.min(teamSize, Math.floor(n / p));
-  const members: string[][] = Array.from({ length: p }, () => []);
-  order.forEach((id, i) => members[i < size * p ? Math.floor(i / size) : (i - size * p) % p]!.push(id));
+  if (order.length === 0) return { teams: [], overridden: [] };
+  const members = teams.size > 0 ? teamsByPlace(order, teams) : formTeams(order, teamSize, months.length); // one team per month at most
+  const p = members.length;
   // Months in turns; the months of the last incomplete turn go to the last teams.
   const base = Math.floor(months.length / p);
   const extra = months.length % p;
@@ -57,6 +54,7 @@ function search(months: number[], p: number, capacity: number[], ideal: (m: numb
       if (counts[k]! >= capacity[k]! || blocked[k]!.has(months[m]!)) continue;
       const nextRun = k === last ? run + 1 : 1;
       const here = (k === first ? 0 : 1) + (nextRun > 1 ? ADJACENT * 12 ** (nextRun - 2) : 0);
+      if (here >= result.cost) continue; // cannot beat it: the ideal team comes first, so this ends most searches at once
       counts[k]!++;
       const cost = here + best(m + 1, k, nextRun);
       counts[k]!--;

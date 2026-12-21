@@ -1,7 +1,7 @@
 # Teams in the lobby — design
 
-Status: **draft, waiting for the operator's approval.** Builds on
-[the month draw](2026-12-21-month-draw-design.md). *Proposal* marks what the operator has not decided.
+Status: **approved by the operator (2026-12-22), built.** Builds on
+[the month draw](2026-12-21-month-draw-design.md).
 
 ## Why
 
@@ -20,7 +20,7 @@ Decided by the operator (2026-12-22): **A**.
 
 ## Rules
 
-Month draw only. Everything here is a *proposal*.
+Month draw only.
 
 | Case | Rule |
 | --- | --- |
@@ -31,7 +31,8 @@ Month draw only. Everything here is a *proposal*.
 | Who sees them | Everyone in the room, guests of a public room too, live |
 | Order of the teams | The best place in the team counts: whoever has the first six puts their team first |
 | Rolling | Unchanged: everyone rolls until they have a place, and everyone gets their six banner |
-| Player without a team at the start, or added during the game | Joins the smallest team; ties are drawn |
+| Player without a team at the start | Enough of them for a team ("Personen pro Monat") form their own, else one team set by hand would swallow everyone; whoever is left joins the smallest team, ties are drawn |
+| Player added during the game | Joins the smallest team; ties are drawn |
 | Player becomes a spectator, or is removed during the game | Leaves the team; an empty team disappears |
 | Game ended early | As today, only people with a place get months |
 | More teams than months | Refused, also at the start if December was switched off afterwards |
@@ -50,7 +51,7 @@ with a keyboard and with a screen reader.
 Teams                       [Teams auslosen]  [Teams auflösen]
 Team 1   Anna  [Team 1 v]    Ben   [Team 1 v]
 Team 2   Carl  [Team 2 v]    Hanna [Team 2 v]
-Ohne Team  Dora [wählen v]   (kommt beim Start ins kleinste Team)
+Ohne Team  Dora [wählen v]   (kommt beim Start in ein Team)
 ```
 
 - Everyone else sees the same list without controls.

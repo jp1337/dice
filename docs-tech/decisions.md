@@ -4,6 +4,8 @@ Newest first. A decision changes by a new row, not by editing an old one.
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-22 | Teams can be set or drawn in the lobby (`room_members.team`, messages `draw_teams`, `clear_teams`, `set_team`); without any the dice form them as before. "New team" is sent as `"new"`, never as a number | Operator chose teams before the game over changing them after it; two hosts opening a team at once must not mean the same one |
+| 2026-12-22 | `assignMonths` skips a team whose own cost already reaches the best found | Same result (compared on 1480 random draws), about 0.4 s instead of over 5 s for 300 draws; the slow search timed a CI test out |
 | 2026-12-22 | Month draw: people per month is a room setting (1–5, default 2); the number of teams is rounded to come closest to it; a team of one is never marked "trotz Sperre" | Operator's request; rounding down made 9 people by five one team; the mark on a single person would show who blocked what |
 | 2026-12-22 | One "Ton" switch for all sounds instead of three | Operator: three switches took too much footer space and confused |
 | 2026-12-21 | Month draw: the assignment minimises months back to back per team, then months off the ideal turn, instead of taking the first fit in calendar order | Live test: one block set gave a team August to November in a row, two in a row was possible |

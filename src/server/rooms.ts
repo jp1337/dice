@@ -31,6 +31,7 @@ import {
 } from "../shared/contracts.js";
 import { type MonthDraw, assignMonths, drawnMonths } from "../shared/game/months.js";
 import { reduce } from "../shared/game/reduce.js";
+import { type Teams, drawTeams, fillTeams, freeTeam, joinSmallest } from "../shared/game/teams.js";
 import type { LiveRooms } from "./cleanup.js";
 import type { Config } from "./config.js";
 import { limitKey, logIp } from "./log-ip.js";
@@ -112,6 +113,7 @@ export type Member = {
   participation: Participation;
   isCohost: boolean;
   blockedMonths: number[]; // month draw, as stored, ascending; applied through allowedBlocks; leaves the server only to its owner
+  team: number | null; // month draw: set in the lobby
 };
 
 // What the database holds about a room, as reduce sees it.
@@ -192,6 +194,10 @@ export function allowedBlocks(months: readonly number[], settings: Settings) {
   return months.filter((m) => drawn.includes(m)).slice(0, settings.maxBlockedMonths);
 }
 
+// The teams of a month draw: by user id, only people who have one.
+const teamsOf = (members: ReadonlyMap<string, Member>): Teams => new Map([...members.values()].flatMap((m) => (m.team === null ? [] : [[m.userId, m.team] as const])));
+const playersOf = (members: ReadonlyMap<string, Member>) => [...members.values()].filter((m) => m.participation === "player").map((m) => m.userId);
+
 // The user ids an event payload or the last roll names.
 const idsIn = (p: unknown): string[] => {
   if (!p || typeof p !== "object") return [];
@@ -248,6 +254,7 @@ export function roomView(room: RoomData & Pick<Room, "sockets" | "guests">, audi
         isCohost: m.isCohost,
         isSimulated: m.isSimulated,
         connected: m.isSimulated || (room.sockets.get(m.userId)?.size ?? 0) > 0, // simulated players are run by the server
+        team: m.team,
       }),
     );
   // Month draw: counts and the finished assignment only; who blocked what never leaves the server. Counts
@@ -268,7 +275,7 @@ export function roomView(room: RoomData & Pick<Room, "sockets" | "guests">, audi
     },
     members,
     game: { ...room.game, history },
-    monthDraw: months ? cachedDraw(room.game, () => assignMonths(room.game.giftOrder, blocks, room.settings.includeDecember, room.settings.teamSize)) : null,
+    monthDraw: months ? cachedDraw(room.game, () => assignMonths(room.game.giftOrder, blocks, room.settings.includeDecember, room.settings.teamSize, teamsOf(room.members))) : null,
   };
 }
 
@@ -316,7 +323,7 @@ export function registerRooms(
     if (!row) return null;
     const [memberRows, eventRows] = await Promise.all([
       db
-        .select({ ...userColumns, participation: roomMembers.participation, isCohost: roomMembers.isCohost, blockedMonths: roomMembers.blockedMonths })
+        .select({ ...userColumns, participation: roomMembers.participation, isCohost: roomMembers.isCohost, blockedMonths: roomMembers.blockedMonths, team: roomMembers.team })
         .from(roomMembers)
         .innerJoin(users, eq(users.id, roomMembers.userId))
         .where(eq(roomMembers.roomId, row.id))
@@ -625,7 +632,7 @@ export function registerRooms(
       // Spec 4.2: players in the lobby, spectators once a game has started.
       const participation: Participation = room.game.status === "lobby" ? "player" : "spectator";
       await db.insert(roomMembers).values({ roomId: room.id, userId, participation }).onConflictDoNothing();
-      room.members.set(userId, { ...user, participation, isCohost: false, blockedMonths: [] });
+      room.members.set(userId, { ...user, participation, isCohost: false, blockedMonths: [], team: null });
     }
     if (socket.readyState !== OPEN) return;
     room.sockets.set(userId, (room.sockets.get(userId) ?? new Set()).add(socket));
@@ -663,6 +670,25 @@ export function registerRooms(
     };
     const memberRow = (userId: string) => and(eq(roomMembers.roomId, room.id), eq(roomMembers.userId, userId));
 
+    // Month draw teams: the number by user id, null takes someone out.
+    type TeamChange = ReadonlyMap<string, number | null>;
+    const maxTeams = drawnMonths(room.settings.includeDecember).length;
+    const writeTeams = async (tx: Tx, change: TeamChange) => {
+      for (const [userId, team] of change) await tx.update(roomMembers).set({ team }).where(memberRow(userId));
+    };
+    const applyTeams = (change: TeamChange) => {
+      for (const [userId, team] of change) room.members.get(userId)!.team = team;
+    };
+    const commitTeams = (events: NewEvent[], change: TeamChange) => commit(room, { events, write: (tx) => writeTeams(tx, change), apply: () => applyTeams(change) });
+    const teamTools = () => {
+      if (!canModerate) throw forbidden();
+      lobbyOnly();
+      if (room.settings.draw !== "months") throw fail("no_month_draw", "Teams gibt es nur, wenn Monate verlost werden.");
+    };
+    const checkTeamCount = (teams: Teams) => {
+      if (new Set(teams.values()).size > maxTeams) throw fail("too_many_teams", `Es werden nur ${maxTeams} Monate verlost, also gehen höchstens ${maxTeams} Teams.`);
+    };
+
     switch (message.type) {
       case "set_participation": {
         if (message.userId !== actorId && !canModerate) throw forbidden();
@@ -672,8 +698,8 @@ export function registerRooms(
         if (member.participation === participation) return;
         return commit(room, {
           events: [{ type: "participation_changed", actorUserId: actorId, payload: { userId: member.userId, participation } }],
-          write: (tx) => tx.update(roomMembers).set({ participation }).where(memberRow(member.userId)),
-          apply: () => (member.participation = participation),
+          write: (tx) => tx.update(roomMembers).set({ participation, team: null }).where(memberRow(member.userId)), // a spectator has no team, a new player none yet
+          apply: () => Object.assign(member, { participation, team: null }),
         });
       }
       case "update_settings": {
@@ -693,6 +719,29 @@ export function registerRooms(
           write: (tx) => tx.update(roomMembers).set({ blockedMonths: months }).where(memberRow(actorId)),
           apply: () => (actor.blockedMonths = months),
         });
+      }
+      case "draw_teams": {
+        teamTools();
+        const players = playersOf(room.members);
+        if (players.length === 0) throw fail("no_players", "Es gibt noch keine Würfler.");
+        return commitTeams([{ type: "teams_drawn", actorUserId: actorId, payload: {} }], drawTeams(players, room.settings.teamSize, maxTeams, timing.randomInt));
+      }
+      case "clear_teams": {
+        teamTools();
+        const teams = teamsOf(room.members);
+        if (teams.size === 0) return;
+        return commitTeams([{ type: "teams_cleared", actorUserId: actorId, payload: {} }], new Map([...teams.keys()].map((userId) => [userId, null])));
+      }
+      case "set_team": {
+        teamTools();
+        const { userId, participation, team: before } = target(message.userId);
+        if (participation !== "player") throw fail("not_a_player", "Nur wer mitwürfelt, kann in ein Team.");
+        const teams = teamsOf(room.members);
+        if (typeof message.team === "number" && ![...teams.values()].includes(message.team)) throw fail("unknown_team", "Dieses Team gibt es nicht mehr.");
+        const team = message.team === "new" ? freeTeam(teams) : message.team;
+        if (team === before) return;
+        if (team !== null) checkTeamCount(new Map([...teams, [userId, team]]));
+        return commitTeams([{ type: "team_set", actorUserId: actorId, payload: { userId, team } }], new Map([[userId, team]]));
       }
       case "set_cohost": {
         if (!isHost) throw forbidden(); // co-hosts cannot appoint co-hosts (spec 4.2)
@@ -740,7 +789,7 @@ export function registerRooms(
         for (let n = 1; added.length < message.count; n++) {
           const name = `Testspieler ${n}`; // unique within the room (spec 4.7)
           if (taken.has(name.toLowerCase())) continue;
-          added.push({ userId: randomUUID(), discordId: null, username: name, displayName: name, nickname: null, avatarHash: null, isSimulated: true, participation: "player", isCohost: false, blockedMonths: [] });
+          added.push({ userId: randomUUID(), discordId: null, username: name, displayName: name, nickname: null, avatarHash: null, isSimulated: true, participation: "player", isCohost: false, blockedMonths: [], team: null });
         }
         return commit(room, {
           events: [{ type: "simulated_players_changed", actorUserId: actorId, payload: { added: added.map((m) => m.userId), removed: [] } }],
@@ -783,12 +832,18 @@ export function registerRooms(
       }
       default: {
         const { events, participation: change } = handleGameCommand({ actor: { userId: actorId, canModerate }, room, rollCooldownMs: timing.rollCooldownMs, now: Date.now(), randomInt: timing.randomInt }, message);
-        if (!change) return commit(room, { events });
+        const teams = room.settings.draw === "months" ? teamsOf(room.members) : new Map<string, number>();
+        if (!change) {
+          if (message.type !== "start") return commit(room, { events });
+          checkTeamCount(teams); // December may have left the draw after the teams were set
+          return commitTeams(events, fillTeams(playersOf(room.members), teams, room.settings.teamSize, maxTeams, timing.randomInt));
+        }
         const member = room.members.get(change.userId)!;
+        const team = change.participation === "player" && teams.size > 0 ? joinSmallest(teams, timing.randomInt) : null;
         return commit(room, {
           events,
-          write: (tx) => tx.update(roomMembers).set({ participation: change.participation }).where(memberRow(change.userId)),
-          apply: () => (member.participation = change.participation),
+          write: (tx) => tx.update(roomMembers).set({ participation: change.participation, team }).where(memberRow(change.userId)),
+          apply: () => Object.assign(member, { participation: change.participation, team }),
         });
       }
     }

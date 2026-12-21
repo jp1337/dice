@@ -39,6 +39,7 @@ describe("guest view (spec 4.8)", () => {
       participation,
       isCohost: false,
       blockedMonths: [],
+      team: null,
     });
     const history: GameEvent[] = [
       { seq: 1, type: "participation_changed", actorUserId: "h", payload: { userId: "s", participation: "spectator" }, createdAt: "2026-12-01T18:00:00.000Z" },
@@ -66,10 +67,11 @@ describe("guest view (spec 4.8)", () => {
     expect(view.members[0]).toMatchObject({ avatarUrl: null, displayName: "Name p" });
     expect(view.members[0]).not.toHaveProperty("discordName");
     // Exactly what the privacy notice tells guests they see (legal.ts "Wer was sieht").
-    expect(Object.keys(view.members[0]!).sort()).toEqual(["avatarUrl", "connected", "displayName", "isCohost", "isHost", "isSimulated", "participation", "userId"]);
+    expect(Object.keys(view.members[0]!).sort()).toEqual(["avatarUrl", "connected", "displayName", "isCohost", "isHost", "isSimulated", "participation", "team", "userId"]);
     const notice = readFileSync(new URL("../src/server/legal.ts", import.meta.url), "utf8");
     expect(notice).toContain("Anzeigename, Rolle und Verbindungsstatus");
     expect(notice).toContain("zufällige interne Kennung");
+    expect(notice).toContain("In welchem Team du bist, sehen alle im Raum");
     expect(view.game.history).toEqual([]);
     expect(view.room).not.toHaveProperty("guestCount");
     const host = roomView(room, "host", config);
@@ -93,6 +95,7 @@ describe("same names (spec: nicknames)", () => {
       participation,
       isCohost: false,
       blockedMonths: [],
+      team: null,
     });
     const room: Parameters<typeof roomView>[0] = {
       id: "r",
@@ -131,6 +134,7 @@ describe("month draw view (docs-tech/specs/2026-12-21-month-draw-design.md)", ()
     participation,
     isCohost: false,
     blockedMonths,
+    team: null,
   });
   const roomWith = (settings: Partial<typeof defaultSettings>, status: "lobby" | "finished"): Parameters<typeof roomView>[0] => ({
     id: "r",
@@ -175,6 +179,14 @@ describe("month draw view (docs-tech/specs/2026-12-21-month-draw-design.md)", ()
     expect(roomView(room, "host", config).monthDraw?.teams).toHaveLength(1);
     const single = roomWith({ draw: "months", teamSize: 1 }, "finished");
     expect(roomView(single, "host", config).monthDraw?.teams).toHaveLength(4);
+  });
+
+  it("uses the teams set in the lobby, for everyone to see", () => {
+    const room = roomWith({ draw: "months" }, "finished");
+    for (const [id, team] of [["a", 1], ["b", 1], ["c", 2], ["d", 2]] as const) room.members.get(id)!.team = team;
+    const view = roomView(room, "guest", config);
+    expect(view.monthDraw?.teams.map((t) => t.members)).toEqual([["c", "d"], ["a", "b"]]);
+    expect(view.members.map((m) => m.team)).toEqual([1, 1, 2, 2]);
   });
 
   it("computes the draw once per game state, not once per audience", () => {
@@ -702,6 +714,112 @@ describe.skipIf(!dbUrl)("rooms with PostgreSQL", () => {
       expect(viewer.state.room.status).toBe("finished");
       expect(viewer.state.monthDraw).toEqual(assignMonths([a!, b!, c!, d!], new Map([[b!, [1]]]), true));
       expect(viewer.state.monthDraw?.teams[0]?.months).not.toContain(1);
+    });
+
+    const teamsRoom = async (count: number) => {
+      const { slug, ch } = await monthsRoom();
+      const users = await Promise.all(Array.from({ length: count }, () => makeUser()));
+      const cs = [];
+      for (const u of users) cs.push(await connect(slug, u));
+      await until(() => expect(ch.state.members).toHaveLength(count + 1));
+      const team = (id: string) => ch.state.members.find((m) => m.userId === id)?.team;
+      const stored = async () => (await pool.query("select m.user_id, m.team from room_members m join rooms r on r.id = m.room_id where r.slug = $1 and m.team is not null", [slug])).rows.length;
+      return { slug, ch, users, cs, team, stored };
+    };
+
+    it("lets hosts draw, change and dissolve teams; everyone sees them, and they survive a reload", async () => {
+      const { slug, ch, users, cs, team, stored } = await teamsRoom(4);
+      const [a, b] = [users[0]!.id, users[1]!.id];
+      ch.send({ type: "draw_teams" });
+      await until(() => expect(users.map((u) => team(u.id)).toSorted()).toEqual([1, 1, 2, 2]));
+      expect(team(host.id)).toBeNull(); // a spectator
+      ch.send({ type: "set_team", userId: a, team: "new" });
+      await until(() => expect(team(a)).toBe(3));
+      ch.send({ type: "set_team", userId: b, team: 3 });
+      await until(() => expect(cs[2]!.state.members.find((m) => m.userId === b)?.team).toBe(3));
+      expect((await eventsOf(slug)).map((e) => [e.type, e.payload])).toEqual([
+        ["teams_drawn", {}],
+        ["team_set", { userId: a, team: 3 }],
+        ["team_set", { userId: b, team: 3 }],
+      ]);
+      for (const c of [ch, ...cs]) await c.close();
+      await until(async () => expect(app.live.roomIds()).not.toContain(await roomIdOf(slug)));
+      const again = await connect(slug, host);
+      expect(again.state.members.filter((m) => m.team === 3).map((m) => m.userId).toSorted()).toEqual([a, b].toSorted());
+      again.send({ type: "set_team", userId: a, team: null });
+      again.send({ type: "clear_teams" });
+      await until(async () => expect(await stored()).toBe(0));
+      await until(() => expect(again.state.members.every((m) => m.team === null)).toBe(true));
+    });
+
+    it("lets a co-host change teams, but no member", async () => {
+      const { ch, users, cs, team } = await teamsRoom(2);
+      const u = users[0]!.id;
+      for (const message of [{ type: "draw_teams" }, { type: "clear_teams" }, { type: "set_team", userId: u, team: "new" }] as const) cs[0]!.send(message);
+      await until(() => expect(cs[0]!.errors).toEqual(["forbidden", "forbidden", "forbidden"]));
+      expect(team(u)).toBeNull();
+      ch.send({ type: "set_cohost", userId: u, isCohost: true });
+      await until(() => expect(cs[0]!.state.viewer).toMatchObject({ canModerate: true }));
+      cs[0]!.send({ type: "set_team", userId: u, team: "new" });
+      await until(() => expect(team(u)).toBe(1));
+    });
+
+    it("refuses spectators, teams that are gone, gift rooms, a running game and more teams than months", async () => {
+      const { slug, ch, users, cs } = await teamsRoom(1);
+      const u = users[0]!.id;
+      ch.send({ type: "set_team", userId: host.id, team: "new" });
+      ch.send({ type: "set_team", userId: u, team: 4 });
+      ch.send({ type: "update_settings", settings: { draw: "gifts" } });
+      ch.send({ type: "draw_teams" });
+      ch.send({ type: "update_settings", settings: { draw: "months" } });
+      await until(() => expect(ch.errors).toEqual(["not_a_player", "unknown_team", "no_month_draw"]));
+      // Twelve teams with December; without it the start is refused instead of leaving a team without a month.
+      await pool.query(
+        `with u as (insert into users (discord_id, username, display_name) select '9' || lpad(g::text, 17, '0') || $2, 'x' || g, 'X ' || g from generate_series(1, 12) g returning id, username)
+         insert into room_members (room_id, user_id, participation, team) select r.id, u.id, 'player', substr(u.username, 2)::int from rooms r, u where r.slug = $1`,
+        [slug, String(Date.now()).slice(-4)],
+      );
+      for (const c of [ch, ...cs]) await c.close();
+      await until(async () => expect(app.live.roomIds()).not.toContain(await roomIdOf(slug)));
+      const again = await connect(slug, host);
+      again.send({ type: "set_team", userId: u, team: "new" });
+      again.send({ type: "update_settings", settings: { includeDecember: false } });
+      again.send({ type: "start" });
+      await until(() => expect(again.errors).toEqual(["too_many_teams", "too_many_teams"]));
+      expect(again.state.room.status).toBe("lobby");
+      again.send({ type: "update_settings", settings: { includeDecember: true } });
+      again.send({ type: "start" });
+      await until(() => expect(again.state.room.status).toBe("running"));
+      expect(again.state.members.find((m) => m.userId === u)?.team).toBeGreaterThan(0); // joined at the start
+      again.send({ type: "draw_teams" });
+      again.send({ type: "clear_teams" });
+      again.send({ type: "set_team", userId: u, team: 1 });
+      await until(() => expect(again.errors.slice(2)).toEqual(["not_in_lobby", "not_in_lobby", "not_in_lobby"]));
+    });
+
+    it("keeps teams right when people come and go, and over a reset", async () => {
+      const { ch, users, team } = await teamsRoom(5);
+      const [a, b, c, d, e] = users.map((u) => u.id) as [string, string, string, string, string];
+      for (const [userId, to] of [[a, "new"], [b, 1], [c, "new"], [d, 2]] as const) ch.send({ type: "set_team", userId, team: to });
+      await until(() => expect([a, b, c, d, e].map(team)).toEqual([1, 1, 2, 2, null]));
+      ch.send({ type: "set_participation", userId: d, participation: "spectator" });
+      await until(() => expect(team(d)).toBeNull());
+      ch.send({ type: "start" }); // e has no team: the smallest one takes them
+      await until(() => expect(team(e)).toBe(2));
+      ch.send({ type: "remove_player", userId: c });
+      await until(() => expect(team(c)).toBeNull());
+      ch.send({ type: "add_player", userId: d });
+      await until(() => expect(team(d)).toBe(2));
+      ch.send({ type: "reset" });
+      await until(() => expect(ch.state.room.status).toBe("lobby"));
+      expect([a, b, c, d, e].map(team)).toEqual([1, 1, null, 2, 2]);
+    });
+
+    it("starts without teams when nobody set any", async () => {
+      const { ch, users, team } = await teamsRoom(2);
+      ch.send({ type: "start" });
+      await until(() => expect(ch.state.room.status).toBe("running"));
+      expect(users.map((u) => team(u.id))).toEqual([null, null]);
     });
 
     it("loads a room stored before the month draw as a gift room", async () => {
