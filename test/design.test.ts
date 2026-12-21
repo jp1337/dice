@@ -166,6 +166,16 @@ describe("style.css follows DESIGN.md", () => {
     expect(oklch(COLORS.get("night-title")!).hue).toBeGreaterThan(200);
   });
 
+  it("fits the six banner into a phone held sideways: die, sign text and gap shrink with the height", () => {
+    const banner = read("src/web/components/SixBanner.css");
+    for (const sized of [/\.six-die \{[^}]*width: [^;]*vh/, /\.six-banner h2 \{[^}]*font-size: [^;]*vh/, /\.six-banner\[open\] \{[^}]*gap: [^;]*vh/]) expect(banner).toMatch(sized);
+  });
+
+  it("spaces the icon from the text in h3 as in h2", () => {
+    const views = read("src/web/views/views.css");
+    for (const tag of ["h2", "h3"]) expect(views.match(new RegExp(`\\n${tag} \\{[^}]*\\}`))![0], tag).toMatch(/display: flex;[^}]*gap: 10px/);
+  });
+
   it("keeps the names beside the month at every width, never below it in some rows only", () => {
     // On a phone long teams wrapped under the month while short ones stayed beside it.
     const views = read("src/web/views/views.css");
@@ -183,6 +193,17 @@ describe("style.css follows DESIGN.md", () => {
           expect(body, `${sheet} ${selector!.trim()}`).toContain("box-sizing: border-box");
         }
       }
+    }
+  });
+
+  it("dims the six banner at night: no bright rays filling the screen", () => {
+    const banner = read("src/web/components/SixBanner.css");
+    expect(banner).toContain("var(--ray) 0deg 10deg, var(--ray-snow) 10deg 20deg");
+    expect(banner).toMatch(/\.six-burst::before \{[^}]*translate\(-50%, -50%\)/); // the rays start at the die's centre, at any size
+    expect(banner).not.toMatch(/--ray-sun|--wheat/); // no yellow sun behind the die (operator)
+    for (const name of ["night-ray", "night-ray-snow"]) {
+      expect(contrast(COLORS.get(name)!, "#000000"), name).toBeLessThan(2.5); // 21 is white
+      expect(contrast(COLORS.get(name)!, COLORS.get("night-fg")!), name).toBeGreaterThan(4.5);
     }
   });
 

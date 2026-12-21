@@ -1,7 +1,7 @@
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { DieFace } from "./components/Dice.js";
-import { SoundToggles, ThemeToggle } from "./components/Toggles.js";
+import { SoundToggle, ThemeToggle } from "./components/Toggles.js";
 import { parseRoute } from "./lib/routes.js";
 import { RoomPage } from "./views/RoomPage.js";
 import { StartPage } from "./views/Start.js";
@@ -36,7 +36,7 @@ function App() {
           <span id="footer-note" className="footer-note" />
         </div>
         <div className="me">
-          <SoundToggles />
+          <SoundToggle />
           <ThemeToggle />
         </div>
       </footer>

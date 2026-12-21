@@ -64,6 +64,41 @@ describe("assignMonths without blocks", () => {
   );
 });
 
+describe("assignMonths with a chosen team size", () => {
+  const sizes = (n: number, size: number) => assignMonths(people(n), none, true, size).teams.map((t) => t.members.length);
+
+  it("builds teams as close to the chosen size as the number of people allows", () => {
+    expect(sizes(5, 1)).toEqual([1, 1, 1, 1, 1]);
+    expect(sizes(9, 3)).toEqual([3, 3, 3]);
+    expect(sizes(9, 5)).toEqual([5, 4]); // not one team of nine
+    expect(sizes(7, 4)).toEqual([4, 3]);
+    expect(sizes(6, 5)).toEqual([6]);
+    expect(sizes(3, 5)).toEqual([3]);
+    expect(sizes(14, 1)).toEqual([2, 2, 1, 1, 1, 1, 1, 1, 1, 1, 1, 1]); // never more teams than months
+  });
+
+  it("keeps the places together and defaults to two", () => {
+    expect(assignMonths(people(6), none, true, 3).teams.map((t) => t.members)).toEqual([["p1", "p2", "p3"], ["p4", "p5", "p6"]]);
+    for (let n = 0; n <= 30; n++) expect(assignMonths(people(n), none, true)).toEqual(assignMonths(people(n), none, true, 2));
+  });
+
+  it("covers every month and everyone, for every size and number of people", () => {
+    for (let size = 1; size <= 5; size++) {
+      for (let n = 1; n <= 30; n++) {
+        const draw = assignMonths(people(n), none, true, size);
+        expect(monthsOf(draw)).toEqual(drawnMonths(true));
+        expect(draw.teams.flatMap((t) => t.members).sort()).toEqual(people(n).sort());
+      }
+    }
+  });
+
+  it("never marks a block given up by a team of one: the mark would name the person", () => {
+    const all = new Map(people(5).map((p) => [p, [12]]));
+    expect(assignMonths(people(5), all, true, 1).overridden).toEqual([]);
+    expect(assignMonths(people(5), all, true, 2).overridden).toEqual([12]);
+  });
+});
+
 describe("assignMonths with blocks", () => {
   it("moves a blocked month to another team and keeps every team's count", () => {
     const blocks = new Map([["p2", [1]]]); // team 1 cannot do January

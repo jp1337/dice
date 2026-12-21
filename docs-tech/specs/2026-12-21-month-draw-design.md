@@ -44,8 +44,11 @@ Decided by the operator: teams of two from the dice order, months handed out in 
 selectable. The details marked *proposal* are the builder's suggestion.
 
 - `M` = 12 months, or 11 without December. `N` = people with a place (`giftOrder.length`).
-- Teams: `P = min(max(1, floor(N / 2)), M)`. Places 1+2 form team 1, 3+4 team 2, and so on.
-- Leftovers (odd `N`, or `N > 2M`) join team 1, 2, … in turn. *Proposal:* an early six means help
+- People per month: room setting `teamSize` 1–5, default 2 (operator, 2026-12-22). Below, two is the example.
+- Teams: as many as bring them closest to `teamSize`, `P = min(max(1, floor((N + floor((teamSize - 1) / 2)) / teamSize)), M)`;
+  for two that is `floor(N / 2)`. Places 1+2 form team 1, 3+4 team 2, and so on. *Proposal:* 9 people by
+  five are 5 + 4, not one team of nine.
+- Leftovers (`N` not divisible, or more people than `teamSize × M`) join team 1, 2, … in turn. *Proposal:* an early six means help
   in a team of three.
 - Months go to teams in turns: January team 1, February team 2, … team `P`, then team 1 again.
   The months of the last incomplete turn go to the **last** teams. *Proposal:* an early six means
@@ -68,7 +71,7 @@ Decided by the operator: blocking is part of this change. Everything below is a 
   puts October and November on one team; the search now swaps September and October instead.)
 - No assignment possible (e.g. everyone blocked December): ignore the blocks of the last team and
   search again, then of the last two teams, and so on. An early six means your blocks hold longest.
-  The result marks every month given against a block.
+  The result marks every month given against a block, except for a team of one: the mark would name the person.
 - Everyone sees how often each month is blocked (counts only, no names), so people can spread
   their blocks. Hosts see no more than that.
 
@@ -98,14 +101,14 @@ Example, `N = 10` (5 teams):
 
 - `settings` gets `draw: "gifts" | "months"` (default `gifts`) and `includeDecember: boolean`
   (default `true`).
-- `settings` also gets `maxBlockedMonths: 0–3` (default 3).
+- `settings` also gets `maxBlockedMonths: 0–3` (default 3) and `teamSize: 1–5` (default 2).
 - Rooms stored before lack these: read settings as `{ ...defaultSettings, ...stored }`.
 - `room_members.blocked_months smallint[] not null default '{}'` (migration). Deleted with the room
   or the user like the rest of the row; add it to `docs/data-and-deletion.md` and the privacy page.
 - New client message to set one's own blocks (lobby only, months valid for the room, at most the
   limit; validated on the server). Counts go to everyone in the room `state`, one's own months to
   oneself.
-- One pure function in `src/shared/game/`, e.g. `assignMonths(order, blocks, includeDecember)`.
+- One pure function in `src/shared/game/`, e.g. `assignMonths(order, blocks, includeDecember, teamSize)`.
 
 ## Tests
 

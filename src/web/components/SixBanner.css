@@ -1,5 +1,5 @@
-/* The one loud moment of the app: an ice-and-snow sunburst around a gold sun, snowflakes, the six, the
-   host's text on the wooden sign, confetti. Same colours in both themes. A modal <dialog> in the top layer, over the whole viewport. */
+/* The one loud moment of the app: an ice-and-snow sunburst from the die, snowflakes, the six, the
+   host's text on the wooden sign, confetti. At night the rays are night blue: ice and snow filled a dark room with light. A modal <dialog> in the top layer, over the whole viewport. */
 .six-banner {
   box-sizing: border-box;
   inset: 0;
@@ -21,21 +21,46 @@
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 24px;
+  gap: min(24px, 3vh); /* heights too: a phone held sideways has under 400px */
   padding: 24px 16px;
-  background:
-    var(--snow-big) 60px 0 / 640px 640px,
-    var(--snow-small) 0 0 / 400px 400px,
-    radial-gradient(circle at 50% 38%, var(--wheat-light) 0 11%, transparent 11.5%),
-    radial-gradient(circle at 50% 38%, transparent 40%, rgb(20 50 110 / 0.45) 100%) /* deep ice blue */,
-    repeating-conic-gradient(from 0deg at 50% 38%, var(--sky) 0deg 10deg, var(--die-face) 10deg 20deg);
-  color: var(--ink);
+  background: var(--ray-snow);
+  color: var(--fg);
   text-align: center;
   animation: six-fade 250ms ease-out both;
 }
 
+/* Tied to the die, so the rays start at its centre at any window size; wide enough to reach every corner. */
+.six-burst {
+  position: relative;
+}
+
+.six-burst::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  left: 50%;
+  width: 300vmax;
+  height: 300vmax;
+  transform: translate(-50%, -50%);
+  background: repeating-conic-gradient(var(--ray) 0deg 10deg, var(--ray-snow) 10deg 20deg);
+}
+
+/* Snow and the deep blue edges, over the rays and under everything else. */
+.six-banner::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  background:
+    var(--snow-big) 60px 0 / 640px 640px,
+    var(--snow-small) 0 0 / 400px 400px,
+    radial-gradient(circle at 50% 38%, transparent 40%, rgb(20 50 110 / 0.45) 100%);
+}
+
 .six-die {
-  width: clamp(120px, 30vw, 190px);
+  display: block;
+  width: clamp(72px, min(30vw, 24vh), 190px);
   filter: drop-shadow(8px 10px 0 rgb(20 40 80 / 0.4));
   animation: six-pop 600ms 100ms var(--bounce) both;
 }
@@ -50,7 +75,7 @@
   max-width: 28ch;
   padding: 14px 28px;
   background-color: var(--parchment);
-  font-size: clamp(1.6rem, 6vw, 2.8rem);
+  font-size: clamp(1.4rem, min(6vw, 7vh), 2.8rem);
   font-weight: 700;
   line-height: 1.15;
   overflow-wrap: anywhere;
@@ -64,10 +89,6 @@
   min-height: 56px;
   padding: 12px 40px;
   font-size: 1.25rem;
-}
-
-.six-actions button:focus-visible {
-  outline-color: var(--outline);
 }
 
 @keyframes six-fade {

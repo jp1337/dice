@@ -1,6 +1,13 @@
 // The rules in four lines (spec "Rules"), worded after the room's current settings.
 import type { Settings } from "../../shared/contracts.js";
 
+// Teams follow the places; where the numbers do not divide evenly, a team is a little bigger or smaller (months.ts).
+function teamsText(size: number) {
+  if (size === 1) return "Danach gehen die Monate reihum an die Plätze, ab Januar. Bei mehr Personen als Monaten sind einige zu zweit oder mehr.";
+  const teams = size === 2 ? "Platz 1 und 2 sind ein Team, Platz 3 und 4 das nächste und so weiter." : `Platz 1 bis ${size} sind ein Team, die nächsten ${size} das nächste und so weiter.`;
+  return `Danach werden Teams gebildet: ${teams} Geht es nicht genau auf, werden Teams etwas größer oder kleiner. Die Monate gehen reihum an die Teams, ab Januar.`;
+}
+
 export function HowTo({ settings, open = false }: { settings: Settings; open?: boolean }) {
   return (
     <details className="card howto" open={open}>
@@ -10,7 +17,7 @@ export function HowTo({ settings, open = false }: { settings: Settings; open?: b
         <li>
           {settings.draw === "months" ? (
             <>
-              <strong>Eine 6</strong> holt den nächsten Platz. Wer eine 6 hat, ist fertig. Danach werden Teams gebildet: Platz 1 und 2 sind ein Team, Platz 3 und 4 das nächste und so weiter. Die Monate gehen reihum an die Teams, ab Januar. Wer früh eine 6 hat, bekommt nie mehr Monate als die anderen. Gesperrte Monate bekommst du nur, wenn es gar nicht anders geht.
+              <strong>Eine 6</strong> holt den nächsten Platz. Wer eine 6 hat, ist fertig. {teamsText(settings.teamSize)} Wer früh eine 6 hat, bekommt nie mehr Monate als die anderen. Gesperrte Monate bekommst du nur, wenn es gar nicht anders geht.
             </>
           ) : (
             <>

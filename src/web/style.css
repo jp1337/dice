@@ -78,6 +78,8 @@
   --on-berry: #ffffff;
   --silver: #c9d2de; /* second place */
   --sky: #8fc3ea; /* ice */
+  --ray: #8fc3ea; /* the six banner's sunburst: ice and snow */
+  --ray-snow: #fbfdff;
   --cream: #fbf6ec;
   --parchment: #fbf8f0;
   --ink: #1b2a40;
@@ -131,6 +133,8 @@
     --turn-active: #1d3858;
     --turn-active-edge: #9ccaf2;
     --tint-hover: #2b3d5f;
+    --ray: #24457a;
+    --ray-snow: #13244f;
     --fill: #9ccaf2;
     --on-fill: #0a1430;
     --track-off: #3a4866;
@@ -173,6 +177,8 @@
   --turn-active: #1d3858;
   --turn-active-edge: #9ccaf2;
   --tint-hover: #2b3d5f;
+  --ray: #24457a;
+  --ray-snow: #13244f;
   --fill: #9ccaf2;
   --on-fill: #0a1430;
   --track-off: #3a4866;

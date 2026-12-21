@@ -1,19 +1,23 @@
 // Month draw (docs-tech/specs/2026-12-21-month-draw-design.md): who organises which month, from the order of
 // sixes. Pure; the server runs it because the blocks behind it are private.
 
+import { DEFAULT_TEAM_SIZE } from "../constants.js";
+
 export type MonthTeam = { members: string[]; months: number[] }; // months ascending, 1 = January
-export type MonthDraw = { teams: MonthTeam[]; overridden: number[] }; // overridden: months given against a block
+export type MonthDraw = { teams: MonthTeam[]; overridden: number[] }; // overridden: months given against a block, unless the team is one person: the mark would name them
 
 export const drawnMonths = (includeDecember: boolean) => Array.from({ length: includeDecember ? 12 : 11 }, (_, i) => i + 1);
 
-export function assignMonths(order: readonly string[], blocks: ReadonlyMap<string, readonly number[]>, includeDecember: boolean): MonthDraw {
+export function assignMonths(order: readonly string[], blocks: ReadonlyMap<string, readonly number[]>, includeDecember: boolean, teamSize = DEFAULT_TEAM_SIZE): MonthDraw {
   const months = drawnMonths(includeDecember);
   const n = order.length;
   if (n === 0) return { teams: [], overridden: [] };
-  const p = Math.min(Math.max(1, Math.floor(n / 2)), months.length);
-  // Places 1+2 form team 1, 3+4 team 2, …; leftovers join team 1, 2, … in turn.
+  // As many teams as bring them closest to teamSize (9 people by 5: 5 + 4, not one team of 9), one per month at most.
+  const p = Math.min(Math.max(1, Math.floor((n + Math.floor((teamSize - 1) / 2)) / teamSize)), months.length);
+  // Consecutive places form a team (by two: 1+2, 3+4, …); leftovers join team 1, 2, … in turn.
+  const size = Math.min(teamSize, Math.floor(n / p));
   const members: string[][] = Array.from({ length: p }, () => []);
-  order.forEach((id, i) => members[i < 2 * p ? Math.floor(i / 2) : (i - 2 * p) % p]!.push(id));
+  order.forEach((id, i) => members[i < size * p ? Math.floor(i / size) : (i - size * p) % p]!.push(id));
   // Months in turns; the months of the last incomplete turn go to the last teams.
   const base = Math.floor(months.length / p);
   const extra = months.length % p;
@@ -29,7 +33,7 @@ export function assignMonths(order: readonly string[], blocks: ReadonlyMap<strin
     if (!assigned) continue;
     return {
       teams: members.map((team, k) => ({ members: team, months: months.filter((_, m) => assigned[m] === k) })),
-      overridden: months.filter((month, m) => blocked[assigned[m]!]!.has(month)),
+      overridden: months.filter((month, m) => blocked[assigned[m]!]!.has(month) && members[assigned[m]!]!.length > 1),
     };
   }
   throw new Error("unreachable: the ideal assignment ignores every block");

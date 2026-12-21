@@ -50,7 +50,9 @@ export function SixBanner({ template, name, platz, children }: Props) {
       onClose={() => !unmounting.current && ref.current?.showModal()}
     >
       <Confetti />
-      <DieFace value={6} className="six-die" />
+      <div className="six-burst">
+        <DieFace value={6} className="six-die" />
+      </div>
       <div className="ribbon-wrap">
         <h2 id={titleId} className="ribbon" tabIndex={-1}>
           {fillTemplate(template, { name, platz })}

@@ -268,7 +268,7 @@ export function roomView(room: RoomData & Pick<Room, "sockets" | "guests">, audi
     },
     members,
     game: { ...room.game, history },
-    monthDraw: months ? cachedDraw(room.game, () => assignMonths(room.game.giftOrder, blocks, room.settings.includeDecember)) : null,
+    monthDraw: months ? cachedDraw(room.game, () => assignMonths(room.game.giftOrder, blocks, room.settings.includeDecember, room.settings.teamSize)) : null,
   };
 }
 

@@ -63,7 +63,7 @@ The gift order so far is visible to everyone throughout.
 
 ## Month draw
 
-A room can draw months instead of a gift order (`draw: "months"`): teams of two from the order of sixes,
+A room can draw months instead of a gift order (`draw: "months"`): teams of `teamSize` (1–5, default 2) from the order of sixes,
 months handed out in turns, December optional (`includeDecember`), up to `maxBlockedMonths` (0–3) blocked
 months per person. The server computes the result (`RoomView.monthDraw`); others see only block counts.
 Rules and reasons: [specs/2026-12-21-month-draw-design.md](specs/2026-12-21-month-draw-design.md).

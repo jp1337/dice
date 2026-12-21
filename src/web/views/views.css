@@ -44,6 +44,9 @@ h2 {
 }
 
 h3 {
+  display: flex;
+  align-items: center;
+  gap: 10px;
   font-size: 1.05rem;
   font-weight: 600;
   margin: 8px 0 0;
@@ -1292,14 +1295,6 @@ details[open] > summary::after {
 
 .footer-note:empty {
   display: none;
-}
-
-.sound-toggles {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
-  font-weight: 700;
 }
 
 /* A 32-character name without spaces ("WWWW…") must wrap, not run out of its button or the stage. */
