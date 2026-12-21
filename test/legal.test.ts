@@ -43,6 +43,12 @@ describe("Datenschutzhinweis", () => {
     expect(on).toContain("<code>__cf_bm</code>");
   });
 
+  it("names the legal basis and leaves no placeholder", () => {
+    const html = datenschutzHtml(legal);
+    expect(html).toContain("Art. 6 Abs. 1 Buchst. f DSGVO");
+    expect(html).not.toContain("zu ergänzen");
+  });
+
   it("says Discord sends more than the app keeps", () => {
     expect(datenschutzHtml(legal)).toContain("Die App übernimmt davon nur Discord-ID, Benutzernamen, Anzeigenamen und Avatar");
   });
