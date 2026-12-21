@@ -1,6 +1,6 @@
 # Month draw: design
 
-Status: approved 2026-12-21; month blocking added the same day, awaiting approval. Extends [spec](../spec.md).
+Status: approved 2026-12-21, including month blocking; implemented on branch `month-draw`. Extends [spec](../spec.md).
 
 ## Why
 
@@ -15,6 +15,9 @@ group project.
 - Two people per month; every month covered, also with fewer people than slots.
 - Each player can block up to three months they cannot do (exams, holidays); the draw respects them.
 - Usable at the event in a few days: no new event types.
+
+Implementation note: the server, not the result view, runs `assignMonths`, so blocks never reach other clients
+(see [decisions](../decisions.md)).
 
 ## Non-goals
 

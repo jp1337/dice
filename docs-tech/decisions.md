@@ -4,6 +4,8 @@ Newest first. A decision changes by a new row, not by editing an old one.
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-21 | Month draw: the server computes teams and months (`RoomView.monthDraw`) and sends per-month block counts; who blocked what stays in `room_members.blocked_months` and is never sent to others, hosts included. Blocking writes no event | The moderation history and a client-side draw would both have shown names next to blocked months |
+| 2026-12-21 | Month draw: teams from consecutive places (1+2, 3+4), months in turns, extra months to the last teams, leftovers to the first; blocks that make the draw impossible give way from the last team backwards (operator approved the design) | An early six should mean less work and blocks that hold longest; the same rolls always give the same result |
 | 2026-11-25 | Harvest-festival look (wood, parchment, pixel bevels, Pixelify Sans for headings); replaces the teal "Flip7" tokens | Made for the person the event is for; original, no game assets |
 | 2026-11-26 | One pixel face, Jersey 10, for headings and digits; Pixelify Sans removed | Rehearsal: "Am Zug" read as "Am Bug"; Pixelify's 5 read as an S |
 | 2026-11-25 | From 1100 × 540 px every room screen fills the window; long lists scroll inside their panel | On a desktop the lobby with 30 players was 4700 px tall, the game 3000 px |

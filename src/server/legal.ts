@@ -54,7 +54,7 @@ export function impressumHtml(legal: Legal | null, css: string | null = null) {
   return page("Impressum", `<p>Angaben gemäß § 5 DDG</p>\n${contact(legal)}${note}`, css);
 }
 
-export const PRIVACY_UPDATED = "26. November 2026";
+export const PRIVACY_UPDATED = "21. Dezember 2026";
 
 export type PrivacyServices = { cloudflare: boolean; crowdsec: boolean; retentionDays?: number; logDays?: number; backupDays?: number };
 
@@ -89,6 +89,7 @@ ${legal ? contact(legal) : notConfigured}
 <li>selbst gewählter Spitzname, falls gesetzt</li>
 <li>Avatar-Bild (128 Pixel)</li>
 <li>Raumteilnahme: Rolle, Würfler oder Zuschauer, Platz in der Zugreihenfolge</li>
+<li>bei einer Verlosung der Monate: gesperrte Monate, also bis zu drei Monate, in denen du kein Event planen kannst</li>
 <li>Würfe und Spielereignisse im Verlauf des Raums, auch Eingriffe von Hosts</li>
 <li>Sitzungs-Cookie für die Anmeldung</li>
 <li>IP-Adresse in den Protokollen des Servers, nur gekürzt (bei IPv4 die ersten beiden Blöcke, bei IPv6 die ersten drei Blöcke), zusammen mit Zeit, aufgerufener Adresse, Statuscode und Nutzer-ID</li>
@@ -110,6 +111,7 @@ ${legal ? contact(legal) : notConfigured}
 <p>Angemeldete Personen in einem Raum sehen von den anderen Teilnehmern Anzeigename oder Spitzname, Avatar, Rolle, Verbindungsstatus und Würfe. Hosts sehen zusätzlich den Discord-Namen. Hosts und Co-Hosts können Spitznamen zurücksetzen.</p>
 <p>Neue Räume sind öffentlich; ein Host kann das für jeden Raum ausschalten. In einem öffentlichen Raum sehen auch Personen ohne Anmeldung, die den Raum-Link haben, den Spielverlauf und die Mitspieler: Anzeigename, Rolle und Verbindungsstatus der Würfler und aller, die im Verlauf vorkommen (etwa ein Host, der für jemanden würfelt), dazu eine zufällige interne Kennung je Person, aber ohne Avatare, Discord-IDs und Benutzernamen. Solange der Raum öffentlich ist, zeigt er angemeldeten Personen einen Hinweis.</p>
 <p>Emoji-Reaktionen erscheinen ohne Namen bei allen im Raum und werden nicht gespeichert.</p>
+<p>Gesperrte Monate sieht niemand mit deinem Namen, auch kein Host. Alle im Raum sehen nur, wie oft ein Monat gesperrt ist. Muss ein Team einen Monat trotz Sperre übernehmen, steht das im Ergebnis bei diesem Monat.</p>
 
 <h2>Cookies und lokaler Speicher</h2>
 <p>Die App selbst setzt nur technisch notwendige Cookies:</p>

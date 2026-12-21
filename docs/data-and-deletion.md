@@ -7,7 +7,7 @@
 | `users` | Discord ID, username, display name, own nickname, avatar image, last login. No e-mail. Simulated players of test rooms ("Testspieler 1") are rows without any of it | No room membership left and last login older than `RETENTION_DAYS`; simulated players with their test room |
 | `sessions` | Hash of the session token, expiry | Expire after 7 days, deleted at the next daily run; and with the user |
 | `rooms` | Room name, who created it | `RETENTION_DAYS` after the last activity in the room |
-| `room_members` | Who is in which room, as player or spectator, co-host | With the room or the user |
+| `room_members` | Who is in which room, as player or spectator, co-host; in a month draw the months a member blocked (others see only counts) | With the room or the user |
 | `game_events` | Who rolled what and when, host actions | With the room |
 
 Emoji reactions and guests of public rooms are never stored.

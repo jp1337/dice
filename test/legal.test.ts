@@ -97,6 +97,8 @@ describe("Datenschutzhinweis", () => {
       "öffentlich",
       "Raum-Link",
       "Reaktionen",
+      "gesperrte Monate",
+      "wie oft ein Monat gesperrt ist",
       "localStorage",
       "kein Tracking",
       'href="https://discord.com/privacy"',
