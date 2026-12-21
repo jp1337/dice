@@ -10,7 +10,7 @@ import { GiftOrder, History, resetQuestion } from "./Game.js";
 function MonthTable({ view }: { view: RoomView }) {
   const rows = monthRows(view);
   return (
-    <section className="panel stack" aria-labelledby="months">
+    <section className="panel stack gifts-panel" aria-labelledby="months">
       <h2 id="months">
         <span className="icon" aria-hidden="true">📅</span>
         Monate
@@ -49,7 +49,6 @@ export function Result({ view, d, send }: { view: RoomView; d: Derived; send: (m
         )}
         {d.showModeration && <ConfirmButton label="Zurück in die Lobby" question={resetQuestion(view)} disabled={!d.can.reset} onConfirm={() => send({ type: "reset" })} />}
       </span>
-      {months && !none && <GiftOrder view={view} />}
       <History view={view} d={d} />
     </div>
   );

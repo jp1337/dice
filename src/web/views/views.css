@@ -1035,6 +1035,7 @@ details[open] > summary::after {
 
   .people,
   .gifts,
+  .months,
   .turns,
   .history {
     position: relative;
@@ -1060,6 +1061,22 @@ details[open] > summary::after {
       "howto people";
   }
 
+  /* Month draw: the "Du" card holds the block buttons and takes the whole middle column. */
+  .lobby:has([aria-labelledby="lobby-months"]) {
+    grid-template-rows: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "host me people"
+      "settings me people"
+      "howto me people";
+  }
+
+  .lobby:not(:has(> [aria-labelledby="lobby-host"])):has([aria-labelledby="lobby-months"]) {
+    grid-template-rows: minmax(0, 3fr) minmax(0, 2fr);
+    grid-template-areas:
+      "me people"
+      "howto people";
+  }
+
   .lobby > [aria-labelledby="lobby-host"] {
     grid-area: host;
     max-height: 100%;
@@ -1069,6 +1086,8 @@ details[open] > summary::after {
   .lobby > [aria-labelledby="lobby-me"],
   .lobby > p {
     grid-area: me;
+    max-height: 100%;
+    overflow-y: auto;
   }
 
   .lobby > .howto {
@@ -1200,6 +1219,7 @@ details[open] > summary::after {
   }
 
   .gifts-panel .gifts,
+  .gifts-panel .months,
   .turns-panel .turns,
   .history-panel .history {
     flex: 1 1 auto;
@@ -1290,17 +1310,24 @@ button,
 /* Month draw: the lobby's block buttons and the result's month ledger, built from the turn and gift styles. */
 .month-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
-  gap: 8px;
+  grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
+  gap: 12px 10px;
+  padding: 3px; /* room for the buttons' frames */
 }
 
 .month-block {
   justify-content: space-between;
+  padding: 8px 10px;
+  white-space: nowrap;
 }
 
 .month-block[aria-pressed="true"] {
-  background: var(--tint-wheat);
-  color: var(--fg);
+  --face: var(--tint-wheat);
+}
+
+/* Not by colour alone: a blocked month carries a cross. */
+.month-block[aria-pressed="true"]::before {
+  content: "✕";
 }
 
 .months {

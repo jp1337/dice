@@ -248,7 +248,8 @@ function SimulatedPlayers({ view, d, send }: Props) {
   );
 }
 
-// Month draw: everyone blocks up to the room's limit for themselves; the counts show how blocks spread.
+// Month draw, inside the "Du" card: everyone blocks up to the room's limit for themselves; the counts show how
+// blocks spread.
 function BlockMonths({ view, d, send }: Props) {
   const { settings, blockedCounts } = view.room;
   const mine = view.viewer.kind === "member" ? view.viewer.blockedMonths : [];
@@ -256,11 +257,11 @@ function BlockMonths({ view, d, send }: Props) {
   const toggle = (month: number) =>
     send({ type: "set_blocked_months", months: mine.includes(month) ? mine.filter((m) => m !== month) : [...mine, month] });
   return (
-    <section className="card stack" aria-labelledby="lobby-months">
-      <h2 id="lobby-months">
+    <div className="stack" role="group" aria-labelledby="lobby-months">
+      <h3 id="lobby-months">
         <span className="icon" aria-hidden="true">📅</span>
         Monate sperren
-      </h2>
+      </h3>
       <p className="hint">
         Du kannst bis zu {settings.maxBlockedMonths === 1 ? "einen Monat" : `${settings.maxBlockedMonths} Monate`} sperren, in denen du kein Event planen kannst. Die Zahl zeigt, wie oft ein Monat schon gesperrt ist. Namen sieht niemand.
       </p>
@@ -277,7 +278,7 @@ function BlockMonths({ view, d, send }: Props) {
           );
         })}
       </div>
-    </section>
+    </div>
   );
 }
 
@@ -330,10 +331,9 @@ export function Lobby(props: Props) {
             label="Ich würfle mit"
           />
           <Nickname d={d} />
+          {view.room.settings.draw === "months" && view.room.settings.maxBlockedMonths > 0 && <BlockMonths {...props} />}
         </section>
       )}
-
-      {d.me && view.room.settings.draw === "months" && view.room.settings.maxBlockedMonths > 0 && <BlockMonths {...props} />}
 
       {d.showModeration && <Settings {...props} />}
     </div>
