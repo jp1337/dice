@@ -175,6 +175,13 @@ export function monthRows(view: RoomView) {
     .sort((a, b) => a.month - b.month);
 }
 
+// The blocks to send for a tap: built on the taps still waiting for the server, so quick taps on a slow
+// connection add up instead of each starting again from the last confirmed state.
+export function nextBlocks(pending: readonly number[] | null, confirmed: readonly number[], month: number) {
+  const base = pending ?? confirmed;
+  return base.includes(month) ? base.filter((m) => m !== month) : [...base, month].sort((a, b) => a - b);
+}
+
 // Switching the draw swaps the six text too, but only while nobody changed the other draw's default.
 export function drawSwitch(settings: Settings, draw: Settings["draw"]): Partial<Settings> {
   const [from, to] = draw === "months" ? [GIFTS_SIX_MESSAGE, MONTHS_SIX_MESSAGE] : [MONTHS_SIX_MESSAGE, GIFTS_SIX_MESSAGE];

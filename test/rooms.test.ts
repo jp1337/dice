@@ -152,16 +152,20 @@ describe("month draw view (docs-tech/specs/2026-12-21-month-draw-design.md)", ()
     game: { ...initialGameState(), status, giftOrder: status === "finished" ? ["c", "a", "d", "b"] : [] },
   });
 
-  it("counts the players' blocks per month, without names", () => {
-    const view = roomView(roomWith({ draw: "months" }, "lobby"), "host", config);
-    expect(view.room.blockedCounts).toEqual([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 2]);
+  it("counts everyone's blocks per month, without names, whatever their participation", () => {
+    const room = roomWith({ draw: "months" }, "lobby");
+    const view = roomView(room, "host", config);
+    expect(view.room.blockedCounts).toEqual([1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 3]);
+    // Switching someone to spectator must not reveal their months through a change in the counts.
+    room.members.get("b")!.participation = "spectator";
+    expect(roomView(room, "host", config).room.blockedCounts).toEqual(view.room.blockedCounts);
     expect(JSON.stringify(view)).not.toContain("blockedMonths");
     expect(view.monthDraw).toBeNull();
   });
 
   it("carries the finished draw from the order of sixes and the blocks", () => {
     const room = roomWith({ draw: "months", includeDecember: false }, "finished");
-    const blocks = new Map([...room.members].map(([id, m]) => [id, m.blockedMonths]));
+    const blocks = new Map([...room.members].map(([id, m]) => [id, m.blockedMonths.filter((month) => month !== 12)])); // December not drawn
     expect(roomView(room, "guest", config).monthDraw).toEqual(assignMonths(["c", "a", "d", "b"], blocks, false));
     expect(roomView(room, "member", config).monthDraw?.teams.map((t) => t.members)).toEqual([["c", "a"], ["d", "b"]]);
   });
@@ -623,7 +627,7 @@ describe.skipIf(!dbUrl)("rooms with PostgreSQL", () => {
       expect(cu.state.viewer).toMatchObject({ blockedMonths: [] });
     });
 
-    it("trims stored blocks when the limit falls or December leaves the draw", async () => {
+    it("applies a lower limit or December leaving the draw without losing the stored blocks", async () => {
       const { slug, ch } = await monthsRoom();
       const user = await makeUser();
       const cu = await connect(slug, user);
@@ -635,7 +639,9 @@ describe.skipIf(!dbUrl)("rooms with PostgreSQL", () => {
       await until(() => expect(cu.state.viewer).toMatchObject({ blockedMonths: [3] }));
       expect(cu.state.room.blockedCounts).toEqual([0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
       const { rows } = await pool.query("select blocked_months from room_members where user_id = $1", [user.id]);
-      expect(rows[0].blocked_months).toEqual([3]);
+      expect(rows[0].blocked_months).toEqual([3, 5, 12]); // a host trying settings out loses nobody's choice
+      ch.send({ type: "update_settings", settings: { maxBlockedMonths: 3, includeDecember: true } });
+      await until(() => expect(cu.state.viewer).toMatchObject({ blockedMonths: [3, 5, 12] }));
     });
 
     it("draws the months when the game finishes, also after a reload", async () => {

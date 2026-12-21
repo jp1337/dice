@@ -31,6 +31,7 @@ import {
   lastGiftText,
   rollCaption,
   latecomers,
+  nextBlocks,
   monthRows,
   nicknameError,
   nicknameResponseMessage,
@@ -698,6 +699,15 @@ describe("review fixes", () => {
       expect(lobby({}, { kind: "guest" })).toBe(false);
       expect(deriveRoom(makeView({ room: { settings: months }, game: running() }), true).can.blockMonths).toBe(false);
       expect(deriveRoom(makeView({ room: { settings: months } }), false).can.blockMonths).toBe(false);
+    });
+
+    it("builds the next blocks on taps the server has not confirmed yet", () => {
+      // Three quick taps on a slow connection: each builds on the one before, not on the stale state.
+      let pending: number[] | null = null;
+      for (const month of [1, 2, 3]) pending = nextBlocks(pending, [], month);
+      expect(pending).toEqual([1, 2, 3]);
+      expect(nextBlocks([1, 2, 3], [], 2)).toEqual([1, 3]);
+      expect(nextBlocks(null, [4], 4)).toEqual([]);
     });
 
     it("names the newest place instead of a gift", () => {

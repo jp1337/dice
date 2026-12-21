@@ -109,7 +109,7 @@ export type Member = {
   isSimulated: boolean;
   participation: Participation;
   isCohost: boolean;
-  blockedMonths: number[]; // month draw, ascending; leaves the server only to its owner
+  blockedMonths: number[]; // month draw, as stored, ascending; applied through allowedBlocks; leaves the server only to its owner
 };
 
 // What the database holds about a room, as reduce sees it.
@@ -167,7 +167,8 @@ export function checkSettingsChange(status: GameStatus, settings: Partial<Settin
   }
 }
 
-// Month draw: the blocks a member may keep under the room's settings (lowest months first).
+// Month draw: the stored blocks that count under the room's current settings (lowest months first). Stored
+// blocks are never trimmed, so a host trying settings out in the lobby loses nobody's choice.
 export function allowedBlocks(months: readonly number[], settings: Settings) {
   if (settings.draw !== "months") return [...months];
   const drawn = drawnMonths(settings.includeDecember);
@@ -232,11 +233,11 @@ export function roomView(room: RoomData & Pick<Room, "sockets" | "guests">, audi
         connected: m.isSimulated || (room.sockets.get(m.userId)?.size ?? 0) > 0, // simulated players are run by the server
       }),
     );
-  // Month draw: counts and the finished assignment only; who blocked what never leaves the server.
-  const players = [...room.members.values()].filter((m) => m.participation === "player");
-  const blockedCounts = Array.from({ length: 12 }, (_, i) => players.filter((m) => m.blockedMonths.includes(i + 1)).length);
+  // Month draw: counts and the finished assignment only; who blocked what never leaves the server. Counts
+  // cover every member: counting players only, a switch to spectator would show that person's months.
+  const blocks = new Map([...room.members.values()].map((m) => [m.userId, allowedBlocks(m.blockedMonths, room.settings)]));
+  const blockedCounts = Array.from({ length: 12 }, (_, i) => [...blocks.values()].filter((b) => b.includes(i + 1)).length);
   const months = room.settings.draw === "months" && room.game.status === "finished";
-  const blocks = new Map([...room.members.values()].map((m) => [m.userId, m.blockedMonths]));
   return {
     room: {
       slug: room.slug,
@@ -434,7 +435,7 @@ export function registerRooms(
       room.rendered.set(audience, rendered);
     }
     const viewer: RoomView["viewer"] = member
-      ? { kind: "member", userId: member.userId, isHost: audience === "host", canModerate: audience !== "member", blockedMonths: member.blockedMonths }
+      ? { kind: "member", userId: member.userId, isHost: audience === "host", canModerate: audience !== "member", blockedMonths: allowedBlocks(member.blockedMonths, room.settings) }
       : { kind: "guest" };
     // A client that (re)connects inside the cooldown would otherwise unlock its roll buttons too early.
     const cooldownMs = Math.max(0, room.lastRollAt + timing.rollCooldownMs - Date.now());
@@ -655,19 +656,7 @@ export function registerRooms(
       case "update_settings": {
         if (!canModerate) throw forbidden();
         checkSettingsChange(room.game.status, message.settings);
-        const settings = { ...room.settings, ...message.settings };
-        // A lower limit or December leaving the draw trims the blocks already set, in the same commit.
-        const trimmed = [...room.members.values()].flatMap((m) => {
-          const kept = allowedBlocks(m.blockedMonths, settings);
-          return kept.length === m.blockedMonths.length ? [] : [{ member: m, kept }];
-        });
-        return commit(room, {
-          settings,
-          write: async (tx) => {
-            for (const { member, kept } of trimmed) await tx.update(roomMembers).set({ blockedMonths: kept }).where(memberRow(member.userId));
-          },
-          apply: () => trimmed.forEach(({ member, kept }) => (member.blockedMonths = kept)),
-        });
+        return commit(room, { settings: { ...room.settings, ...message.settings } });
       }
       case "set_blocked_months": {
         lobbyOnly();

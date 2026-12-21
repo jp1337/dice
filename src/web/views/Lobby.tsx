@@ -6,7 +6,7 @@ import { drawnMonths } from "../../shared/game/months.js";
 import type { ClientMessage, MeResponse, PatchMeRequest, RoomView } from "../../shared/contracts.js";
 import { HowTo } from "../components/HowTo.js";
 import { Switch } from "../components/Toggles.js";
-import { type Derived, cleanText, drawSwitch, nicknameError, nicknameResponseMessage, sixMessageError } from "../lib/room.js";
+import { type Derived, cleanText, drawSwitch, nextBlocks, nicknameError, nicknameResponseMessage, sixMessageError } from "../lib/room.js";
 import { CopyButton } from "./Controls.js";
 import { Participants } from "./Participants.js";
 
@@ -252,10 +252,21 @@ function SimulatedPlayers({ view, d, send }: Props) {
 // blocks spread.
 function BlockMonths({ view, d, send }: Props) {
   const { settings, blockedCounts } = view.room;
-  const mine = view.viewer.kind === "member" ? view.viewer.blockedMonths : [];
+  const confirmed = view.viewer.kind === "member" ? view.viewer.blockedMonths : [];
+  // Taps the server has not confirmed yet. They end once the server holds exactly them, or when the rules
+  // change under them (a host's new limit can make the server refuse them).
+  const [pending, setPending] = useState<number[] | null>(null);
+  const confirmedKey = confirmed.join(",");
+  useEffect(() => setPending((p) => (p?.join(",") === confirmedKey ? null : p)), [confirmedKey]);
+  const rules = `${settings.draw}:${settings.includeDecember}:${settings.maxBlockedMonths}`; // every state brings a new settings object
+  useEffect(() => setPending(null), [rules]);
+  const mine = pending ?? confirmed;
   const full = mine.length >= settings.maxBlockedMonths;
-  const toggle = (month: number) =>
-    send({ type: "set_blocked_months", months: mine.includes(month) ? mine.filter((m) => m !== month) : [...mine, month] });
+  const toggle = (month: number) => {
+    const months = nextBlocks(pending, confirmed, month);
+    setPending(months);
+    send({ type: "set_blocked_months", months });
+  };
   return (
     <div className="stack" role="group" aria-labelledby="lobby-months">
       <h3 id="lobby-months">
