@@ -166,6 +166,15 @@ describe("style.css follows DESIGN.md", () => {
     expect(oklch(COLORS.get("night-title")!).hue).toBeGreaterThan(200);
   });
 
+  it("keeps the names beside the month at every width, never below it in some rows only", () => {
+    // On a phone long teams wrapped under the month while short ones stayed beside it.
+    const views = read("src/web/views/views.css");
+    const row = views.slice(views.indexOf("\n.months li {"), views.indexOf("}", views.indexOf("\n.months li {")));
+    expect(row).toContain("display: grid");
+    expect(row).toContain("grid-template-columns: 6rem minmax(0, 1fr)");
+    expect(row).not.toContain("flex-wrap");
+  });
+
   it("never makes a padded box wider than its parent: width 100% with padding needs border-box", () => {
     // The desktop result grid was 12px wider than the page and showed a horizontal scroll bar.
     for (const sheet of SHEETS) {
