@@ -105,6 +105,7 @@ describe("Datenschutzhinweis", () => {
       "Reaktionen",
       "gesperrte Monate",
       "wie oft ein Monat gesperrt ist",
+      "außer das Team besteht nur aus einer Person",
       "localStorage",
       "kein Tracking",
       'href="https://discord.com/privacy"',

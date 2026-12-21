@@ -1,5 +1,5 @@
 /* The one loud moment of the app: an ice-and-snow sunburst around a gold sun, snowflakes, the six, the
-   host's text on the wooden sign, confetti. Same colours in both themes. A modal <dialog> in the top layer, over the whole viewport. */
+   host's text on the wooden sign, confetti. At night the rays are night blue: ice and snow filled a dark room with light. A modal <dialog> in the top layer, over the whole viewport. */
 .six-banner {
   box-sizing: border-box;
   inset: 0;
@@ -26,10 +26,10 @@
   background:
     var(--snow-big) 60px 0 / 640px 640px,
     var(--snow-small) 0 0 / 400px 400px,
-    radial-gradient(circle at 50% 38%, var(--wheat-light) 0 11%, transparent 11.5%),
+    radial-gradient(circle at 50% 38%, var(--ray-sun) 0 11%, transparent 11.5%),
     radial-gradient(circle at 50% 38%, transparent 40%, rgb(20 50 110 / 0.45) 100%) /* deep ice blue */,
-    repeating-conic-gradient(from 0deg at 50% 38%, var(--sky) 0deg 10deg, var(--die-face) 10deg 20deg);
-  color: var(--ink);
+    repeating-conic-gradient(from 0deg at 50% 38%, var(--ray) 0deg 10deg, var(--ray-snow) 10deg 20deg);
+  color: var(--fg);
   text-align: center;
   animation: six-fade 250ms ease-out both;
 }
@@ -64,10 +64,6 @@
   min-height: 56px;
   padding: 12px 40px;
   font-size: 1.25rem;
-}
-
-.six-actions button:focus-visible {
-  outline-color: var(--outline);
 }
 
 @keyframes six-fade {

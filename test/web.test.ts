@@ -8,10 +8,11 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { HowTo } from "../src/web/components/HowTo.js";
 import { SixBanner } from "../src/web/components/SixBanner.js";
+import { SoundToggle } from "../src/web/components/Toggles.js";
 import * as constants from "../src/shared/constants.js";
 import * as contracts from "../src/shared/contracts.js";
-import { migrateMuted } from "../src/web/lib/hooks.js";
-import { MUTED_KEY, SOUND_OFF_KEYS, THEME_KEY, applyTheme, createPrefs, themeOf } from "../src/web/lib/prefs.js";
+import { migrateSounds } from "../src/web/lib/hooks.js";
+import { MUTED_KEY, OLD_SOUND_KEYS, THEME_KEY, applyTheme, createPrefs, themeOf } from "../src/web/lib/prefs.js";
 import { type Clip, createSoundPlayer } from "../src/web/lib/sound.js";
 import { AVATAR_TONES, FLOAT_LANES, FLOAT_MS, ROLL_ANIMATION_MS, avatarTone, cooldownLeft, expandBurst, fillTemplate, initials } from "../src/web/lib/ui.js";
 
@@ -42,6 +43,15 @@ describe("start page and link preview", () => {
   });
 });
 
+describe("sound switch", () => {
+  it("is one switch for all sounds", () => {
+    const html = renderToStaticMarkup(createElement(SoundToggle));
+    expect(html.match(/role="switch"/g)).toHaveLength(1);
+    expect(html).toContain("Ton");
+    expect(html).toContain('aria-checked="true"'); // on by default
+  });
+});
+
 describe("preferences", () => {
   it("persist in localStorage", () => {
     const storage = memoryStorage();
@@ -52,15 +62,19 @@ describe("preferences", () => {
     expect(storage.getItem(THEME_KEY)).toBeNull();
   });
 
-  it("carry the old single sound switch over to both new ones, once", () => {
-    const storage = memoryStorage();
-    const store = createPrefs(() => storage);
-    store.set(MUTED_KEY, "1");
-    migrateMuted(store);
-    expect([store.get(SOUND_OFF_KEYS.roll), store.get(SOUND_OFF_KEYS.six), store.get(SOUND_OFF_KEYS.turn), store.get(MUTED_KEY)]).toEqual(["1", "1", "1", null]);
-    store.set(SOUND_OFF_KEYS.six, null); // the winner sound switched back on
-    migrateMuted(store);
-    expect(store.get(SOUND_OFF_KEYS.six)).toBeNull();
+  it("carry the three old sound switches over to the one, once: muted only if all three were", () => {
+    const store = createPrefs(memoryStorage);
+    for (const key of OLD_SOUND_KEYS) store.set(key, "1");
+    migrateSounds(store);
+    expect([store.get(MUTED_KEY), ...OLD_SOUND_KEYS.map((key) => store.get(key))]).toEqual(["1", null, null, null]);
+    store.set(MUTED_KEY, null); // switched back on
+    migrateSounds(store);
+    expect(store.get(MUTED_KEY)).toBeNull();
+
+    const partly = createPrefs(memoryStorage);
+    partly.set(OLD_SOUND_KEYS[0]!, "1");
+    migrateSounds(partly);
+    expect([partly.get(MUTED_KEY), partly.get(OLD_SOUND_KEYS[0]!)]).toEqual([null, null]);
   });
 
   it.each([
@@ -194,6 +208,8 @@ it("follows the room's settings", () => {
   expect(guide({ lastPlayer: "auto" })).toContain("bekommt den letzten Platz sofort");
   // Month draw: places become teams of two and months, explained in one line.
   expect(guide({ draw: "months" })).toContain("Platz 1 und 2 sind ein Team");
+  expect(guide({ draw: "months", teamSize: 3 })).toContain("Platz 1 bis 3 sind ein Team");
+  expect(guide({ draw: "months", teamSize: 1 })).not.toContain("Team");
   expect(guide({ draw: "months" })).not.toContain("Geschenk");
   expect(guide({})).not.toContain("Team");
   // The guide names the call the server makes: decide.ts rolls with it, app.ts passes node:crypto's.

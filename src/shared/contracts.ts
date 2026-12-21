@@ -1,7 +1,7 @@
 // Shared contracts between server, game logic and web client.
 // Every message crossing the network is defined here as a zod schema; types are inferred from it.
 import { z } from "zod";
-import { GIFTS_SIX_MESSAGE, MAX_BLOCKED_MONTHS, MAX_SIMULATED_PLAYERS, NICKNAME_MAX, ROOM_NAME_MAX, SIX_MESSAGE_MAX, isVisibleText, reactionEmojis } from "./constants.js";
+import { DEFAULT_TEAM_SIZE, GIFTS_SIX_MESSAGE, MAX_BLOCKED_MONTHS, MAX_SIMULATED_PLAYERS, MAX_TEAM_SIZE, NICKNAME_MAX, ROOM_NAME_MAX, SIX_MESSAGE_MAX, isVisibleText, reactionEmojis } from "./constants.js";
 import type { MonthDraw } from "./game/months.js";
 
 // zod-free values live in constants.ts so the browser bundle can import them without zod.
@@ -42,6 +42,7 @@ export const settingsSchema = z.object({
   draw: z.enum(["gifts", "months"]),
   includeDecember: z.boolean(),
   maxBlockedMonths: z.int().min(0).max(MAX_BLOCKED_MONTHS),
+  teamSize: z.int().min(1).max(MAX_TEAM_SIZE), // people per month
 });
 export type Settings = z.infer<typeof settingsSchema>;
 // R1 (a 6 gives the next place and ends rolling) and R2, R4 are fixed rules, not settings.
@@ -53,6 +54,7 @@ export const defaultSettings: Settings = {
   draw: "gifts",
   includeDecember: true,
   maxBlockedMonths: MAX_BLOCKED_MONTHS,
+  teamSize: DEFAULT_TEAM_SIZE,
 };
 
 // ---------------------------------------------------------------------------------------------

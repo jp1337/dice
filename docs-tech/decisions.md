@@ -4,6 +4,8 @@ Newest first. A decision changes by a new row, not by editing an old one.
 
 | Date | Decision | Why |
 | --- | --- | --- |
+| 2026-12-22 | Month draw: people per month is a room setting (1–5, default 2); the number of teams is rounded to come closest to it; a team of one is never marked "trotz Sperre" | Operator's request; rounding down made 9 people by five one team; the mark on a single person would show who blocked what |
+| 2026-12-22 | One "Ton" switch for all sounds instead of three | Operator: three switches took too much footer space and confused |
 | 2026-12-21 | Month draw: the assignment minimises months back to back per team, then months off the ideal turn, instead of taking the first fit in calendar order | Live test: one block set gave a team August to November in a row, two in a row was possible |
 | 2026-12-21 | Month draw: the server swaps the six text with the draw (`mergeSettings`), only while it is the old draw's default; only players can block months; the finished draw is computed once per game state | A host with a stale view overwrote another host's text; spectators' blocks counted without a seat in the draw; the draw ran per audience on every flush |
 | 2026-12-21 | Month draw: block counts cover every member, not only players; stored blocks are never trimmed, the current limit and December setting apply when counting and drawing | Final review: a switch to spectator changed the counts by exactly that person's months; trimming lost choices when a host tried settings out |

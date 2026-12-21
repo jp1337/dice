@@ -68,6 +68,9 @@ colors:
   on-berry: "#ffffff"
   silver: "#c9d2de"
   sky: "#8fc3ea"
+  ray: "#8fc3ea"
+  ray-snow: "#fbfdff"
+  ray-sun: "#fae7a0"
   cream: "#fbf6ec"
   parchment: "#fbf8f0"
   ink: "#1b2a40"
@@ -99,6 +102,9 @@ colors:
   night-turn-active: "#1d3858"
   night-turn-active-edge: "#9ccaf2"
   night-tint-hover: "#2b3d5f"
+  night-ray: "#24457a"
+  night-ray-snow: "#13244f"
+  night-ray-sun: "#b99a2c"
   night-fill: "#9ccaf2"
   night-on-fill: "#0a1430"
   night-track-off: "#3a4866"
@@ -328,7 +334,7 @@ Badges use the tints: `{colors.tint-sky}` (test player), `{colors.tint-meadow}`
   `{colors.on-wheat}`: first place, the countdown, the pause stripe. **Never a button.**
 - Berry `{colors.berry}`, `{colors.berry-light}` with `{colors.on-berry}`: notices,
   the garland's berries, the six's pips `{colors.pip-six}`.
-- `{colors.silver}`: second place. `{colors.sky}`: ice in the six sunburst.
+- `{colors.silver}`: second place. `{colors.sky}`: ice in the confetti and beside notices.
 - Signs are `{colors.parchment}` with `{colors.ink}` text; dice are `{colors.die-face}`
   with a `{colors.die-edge}` edge and `{colors.pip}` pips. Pixel outlines are
   `{colors.outline}`.
@@ -372,7 +378,7 @@ Pixel units: everything snaps to a 4 px grid (`spacing.unit`). From 1100 × 540 
 room is the window: three columns, lists scroll inside their panels, never the page.
 On a phone the columns dissolve into one reading order: dice, host tools, guide, gifts,
 turns, reactions, history, participants. The footer is one row: small links and the
-public-room note stacked on the left, "Ton: Würfel / Gewinner / Dran" and the theme
+public-room note stacked on the left, one "Ton" switch and the theme
 switch on the right.
 
 ## Elevation & Depth
@@ -404,7 +410,9 @@ inside its frame.
 - **Switch** — knob left on a grey track with "aus", knob right on an evergreen track
   with "an": position, colour and word, never colour alone.
 - **Disclosure arrow** — a two-bar pixel arrow in `{colors.accent}`.
-- **Six banner** — sunburst of `{colors.sky}` and snow rays, the six on a sign, the
+- **Six banner** — sunburst of `{colors.ray}` and `{colors.ray-snow}` rays around a
+  `{colors.ray-sun}` sun; at night `{colors.night-ray}`, `{colors.night-ray-snow}` and
+  `{colors.night-ray-sun}`, because a white screen in a dark room is a flash, the six on a sign, the
   banner opens one second after the dice land.
 - **Reactions** — rise left and right of the dice, never across the result.
 

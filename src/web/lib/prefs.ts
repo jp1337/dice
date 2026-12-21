@@ -4,8 +4,8 @@
 
 // test/web.test.ts checks that src/web/public/theme-init.js reads the same key.
 export const THEME_KEY = "dice.theme";
-export const MUTED_KEY = "dice.muted"; // before the two switches: both sounds off; read once, then moved
-export const SOUND_OFF_KEYS = { roll: "dice.muted.roll", six: "dice.muted.six", turn: "dice.muted.turn" } as const; // per sound, spec 10.1
+export const MUTED_KEY = "dice.muted"; // all sounds, spec 10.1
+export const OLD_SOUND_KEYS = ["dice.muted.roll", "dice.muted.six", "dice.muted.turn"]; // one switch per sound until 2026-12-22; read once, then removed
 
 export type ThemeChoice = "light" | "dark" | "system";
 type Store = Pick<Storage, "getItem" | "setItem" | "removeItem">;

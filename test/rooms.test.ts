@@ -170,6 +170,13 @@ describe("month draw view (docs-tech/specs/2026-12-21-month-draw-design.md)", ()
     expect(roomView(room, "member", config).monthDraw?.teams.map((t) => t.members)).toEqual([["c", "a"], ["d", "b"]]);
   });
 
+  it("builds teams of the room's size", () => {
+    const room = roomWith({ draw: "months", teamSize: 4 }, "finished");
+    expect(roomView(room, "host", config).monthDraw?.teams).toHaveLength(1);
+    const single = roomWith({ draw: "months", teamSize: 1 }, "finished");
+    expect(roomView(single, "host", config).monthDraw?.teams).toHaveLength(4);
+  });
+
   it("computes the draw once per game state, not once per audience", () => {
     const room = roomWith({ draw: "months" }, "finished");
     const draws = (["host", "moderator", "member", "guest"] as const).map((audience) => roomView(room, audience, config).monthDraw);
@@ -699,9 +706,9 @@ describe.skipIf(!dbUrl)("rooms with PostgreSQL", () => {
 
     it("loads a room stored before the month draw as a gift room", async () => {
       const slug = await newRoom(host);
-      await pool.query("update rooms set settings = settings - 'draw' - 'includeDecember' - 'maxBlockedMonths' where slug = $1", [slug]);
+      await pool.query("update rooms set settings = settings - 'draw' - 'includeDecember' - 'maxBlockedMonths' - 'teamSize' where slug = $1", [slug]);
       const ch = await connect(slug, host);
-      expect(ch.state.room.settings).toMatchObject({ draw: "gifts", includeDecember: true, maxBlockedMonths: 3 });
+      expect(ch.state.room.settings).toMatchObject({ draw: "gifts", includeDecember: true, maxBlockedMonths: 3, teamSize: 2 });
       expect(ch.state.monthDraw).toBeNull();
     });
   });

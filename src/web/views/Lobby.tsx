@@ -1,7 +1,7 @@
 // Lobby (spec 10): who is here, who rolls, own nickname, the room link; for hosts and co-hosts settings, public switch,
 // simulated players (test rooms) and "Start".
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
-import { MAX_BLOCKED_MONTHS, MAX_SIMULATED_PLAYERS, MONTH_NAMES, NICKNAME_MAX, SIX_MESSAGE_MAX } from "../../shared/constants.js";
+import { MAX_BLOCKED_MONTHS, MAX_SIMULATED_PLAYERS, MAX_TEAM_SIZE, MONTH_NAMES, NICKNAME_MAX, SIX_MESSAGE_MAX } from "../../shared/constants.js";
 import { drawnMonths } from "../../shared/game/months.js";
 import type { ClientMessage, MeResponse, PatchMeRequest, RoomView } from "../../shared/contracts.js";
 import { HowTo } from "../components/HowTo.js";
@@ -152,6 +152,7 @@ function Settings({ view, d, send }: Props) {
   const name = useId();
   const draw = useId();
   const limit = useId();
+  const size = useId();
   return (
     <details className="card">
       <summary>Einstellungen</summary>
@@ -164,11 +165,19 @@ function Settings({ view, d, send }: Props) {
         </label>
         <label className="check">
           <input type="radio" name={draw} checked={s.draw === "months"} disabled={!d.can.settings} onChange={() => update({ draw: "months" })} />
-          die Monate: je zwei Personen pro Monat
+          die Monate: wer welchen Monat organisiert
         </label>
       </fieldset>
       {s.draw === "months" && (
         <>
+          <label htmlFor={size}>Personen pro Monat</label>
+          <select id={size} value={s.teamSize} disabled={!d.can.settings} onChange={(event) => update({ teamSize: Number(event.target.value) })}>
+            {Array.from({ length: MAX_TEAM_SIZE }, (_, i) => (
+              <option key={i + 1} value={i + 1}>
+                {i === 0 ? "1 Person" : `${i + 1} Personen`}
+              </option>
+            ))}
+          </select>
           <Switch on={s.includeDecember} disabled={!d.can.settings} onChange={(on) => update({ includeDecember: on })} label="Dezember mitverlosen" />
           <label htmlFor={limit}>Monate sperren: bis zu</label>
           <select id={limit} value={s.maxBlockedMonths} disabled={!d.can.settings} onChange={(event) => update({ maxBlockedMonths: Number(event.target.value) })}>
