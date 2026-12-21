@@ -211,6 +211,9 @@ it("follows the room's settings", () => {
   expect(guide({ draw: "months", teamSize: 3 })).toContain("Platz 1 bis 3 sind ein Team");
   expect(guide({ draw: "months", teamSize: 1 })).not.toContain("Team");
   expect(guide({ draw: "months" })).not.toContain("Geschenk");
+  const set = renderToStaticMarkup(createElement(HowTo, { settings: { ...contracts.defaultSettings, draw: "months" }, teamsSet: true }));
+  expect(set).toContain("Die Teams stehen schon fest");
+  expect(set).not.toContain("Platz 1 und 2 sind ein Team");
   expect(guide({})).not.toContain("Team");
   // The guide names the call the server makes: decide.ts rolls with it, app.ts passes node:crypto's.
   expect(guide({})).toContain("crypto.randomInt(1, 7)");

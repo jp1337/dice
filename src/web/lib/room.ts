@@ -56,6 +56,7 @@ export function deriveRoom(view: RoomView, online: boolean) {
       editNickname: online && member,
       blockMonths: online && lobby && me?.participation === "player" && room.settings.draw === "months" && room.settings.maxBlockedMonths > 0,
       // Host tools (spec 4.6)
+      setTeams: canModerate && lobby && room.settings.draw === "months",
       start: canModerate && lobby && players.length > 0,
       settings: canModerate && lobby,
       toggleReactions: canModerate,
@@ -175,6 +176,13 @@ export function monthRows(view: RoomView) {
     .sort((a, b) => a.month - b.month);
 }
 
+// Month draw teams set in the lobby, by number, and the players still without one.
+export function teamList(view: RoomView) {
+  const players = view.members.filter((m) => m.participation === "player");
+  const numbers = [...new Set(players.flatMap((m) => m.team ?? []))].sort((a, b) => a - b);
+  return { teams: numbers.map((team) => ({ team, members: players.filter((m) => m.team === team) })), without: players.filter((m) => m.team === null) };
+}
+
 // The blocks to send for a tap: built on the taps still waiting for the server, so quick taps on a slow
 // connection add up instead of each starting again from the last confirmed state.
 export function nextBlocks(pending: readonly number[] | null, confirmed: readonly number[], month: number) {
@@ -241,6 +249,12 @@ export function describeEvent(
       return `${actor} setzt den Spitznamen von ${name(event.payload.userId)} zurück`;
     case "public_changed":
       return `${actor} macht den Raum ${event.payload.isPublic ? "öffentlich" : "nicht öffentlich"}`;
+    case "teams_drawn":
+      return `${actor} lost die Teams aus`;
+    case "teams_cleared":
+      return `${actor} löst die Teams auf`;
+    case "team_set":
+      return event.payload.team === null ? `${actor} nimmt ${name(event.payload.userId)} aus dem Team` : `${actor} setzt ${name(event.payload.userId)} in Team ${event.payload.team}`;
     case "simulated_players_changed": {
       const { added, removed } = event.payload;
       const parts = [added.length > 0 && `fügt ${added.length} Testspieler hinzu`, removed.length > 0 && `entfernt ${removed.length} Testspieler`];

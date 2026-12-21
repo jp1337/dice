@@ -8,7 +8,9 @@ function teamsText(size: number) {
   return `Danach werden Teams gebildet: ${teams} Geht es nicht genau auf, werden Teams etwas größer oder kleiner. Die Monate gehen reihum an die Teams, ab Januar.`;
 }
 
-export function HowTo({ settings, open = false }: { settings: Settings; open?: boolean }) {
+const SET_TEAMS = "Die Teams stehen schon fest. Der beste Platz im Team entscheidet, welches Team zuerst kommt. Die Monate gehen dann reihum an die Teams, ab Januar.";
+
+export function HowTo({ settings, teamsSet = false, open = false }: { settings: Settings; teamsSet?: boolean; open?: boolean }) {
   return (
     <details className="card howto" open={open}>
       <summary>So wird gewürfelt</summary>
@@ -17,7 +19,7 @@ export function HowTo({ settings, open = false }: { settings: Settings; open?: b
         <li>
           {settings.draw === "months" ? (
             <>
-              <strong>Eine 6</strong> holt den nächsten Platz. Wer eine 6 hat, ist fertig. {teamsText(settings.teamSize)} Wer früh eine 6 hat, bekommt nie mehr Monate als die anderen. Gesperrte Monate bekommst du nur, wenn es gar nicht anders geht.
+              <strong>Eine 6</strong> holt den nächsten Platz. Wer eine 6 hat, ist fertig. {teamsSet ? SET_TEAMS : teamsText(settings.teamSize)} Wer früh eine 6 hat, bekommt nie mehr Monate als die anderen. Gesperrte Monate bekommst du nur, wenn es gar nicht anders geht.
             </>
           ) : (
             <>
