@@ -67,6 +67,7 @@ export const roomMembers = pgTable(
     isCohost: boolean().notNull().default(false),
     // Month draw: months 1–12 this member cannot organise; never shown to others with a name.
     blockedMonths: smallint().array().notNull().default(sql`'{}'`),
+    team: smallint(), // month draw: set or drawn in the lobby; null = none
     joinedAt: now(),
   },
   (t) => [primaryKey({ columns: [t.roomId, t.userId] })],

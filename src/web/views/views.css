@@ -1120,6 +1120,16 @@ details[open] > summary::after {
     padding: 0 6px;
   }
 
+  /* With teams above the list, the whole panel scrolls instead of squeezing the list. */
+  .lobby > section[aria-labelledby="lobby-people"]:has(.teams) {
+    overflow-y: auto;
+  }
+
+  .lobby :has(> .teams) > .people {
+    flex: none;
+    overflow-y: visible;
+  }
+
   .game {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(0, 1.8fr) minmax(0, 1.25fr);
@@ -1304,6 +1314,47 @@ button,
 }
 
 /* Month draw: the lobby's block buttons and the result's month ledger, built from the turn and gift styles. */
+/* Month draw teams in the lobby: hosts get a row per person, everyone else a line per team. */
+.teams {
+  margin: 12px 0;
+}
+
+.teams ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 15rem), 1fr));
+  gap: 6px 16px;
+}
+
+.teams li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+}
+
+.teams li > :first-child {
+  overflow-wrap: anywhere;
+}
+
+.teams select {
+  flex: none;
+}
+
+.teams .team-name {
+  grid-column: 1 / -1;
+  justify-content: flex-start;
+  padding-top: 6px;
+  border-top: 3px dashed var(--line);
+}
+
+.teams .team-name strong {
+  flex: none;
+}
+
 .month-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));

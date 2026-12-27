@@ -66,6 +66,7 @@ The gift order so far is visible to everyone throughout.
 A room can draw months instead of a gift order (`draw: "months"`): teams of `teamSize` (1–5, default 2) from the order of sixes,
 months handed out in turns, December optional (`includeDecember`), up to `maxBlockedMonths` (0–3) blocked
 months per person. The server computes the result (`RoomView.monthDraw`); others see only block counts.
+Hosts and co-hosts can draw or set the teams in the lobby instead ([design](specs/2026-12-22-teams-in-lobby-design.md)).
 Rules and reasons: [specs/2026-12-21-month-draw-design.md](specs/2026-12-21-month-draw-design.md).
 
 ## Fairness
@@ -176,7 +177,7 @@ only) · `POST /api/rooms` (hosts), `GET /api/rooms/:slug` (without session: 401
 | --- | --- |
 | Any member | `set_participation` (self, lobby only), `react` |
 | Player | `roll`, `claim_last_place` (last player only) |
-| Host, co-host | `set_participation` (anyone), `update_settings`, `add_simulated_players`, `remove_simulated_player`, `start`, `pause`, `continue`, `skip`, `roll_for`, `remove_player`, `add_player`, `assign_last_place`, `undo`, `set_public`, `reset_nickname`, `end`, `reset` |
+| Host, co-host | `set_participation` (anyone), `update_settings`, `add_simulated_players`, `remove_simulated_player`, `draw_teams`, `clear_teams`, `set_team`, `start`, `pause`, `continue`, `skip`, `roll_for`, `remove_player`, `add_player`, `assign_last_place`, `undo`, `set_public`, `reset_nickname`, `end`, `reset` |
 | Host only | `set_cohost` |
 | Server | `state` (full room and game state after every change, filtered per recipient), `rolled` (animation trigger), `reactions` (batched), `error` (code + German text) |
 

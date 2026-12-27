@@ -8,7 +8,7 @@ import { Dice } from "../components/Dice.js";
 import { HowTo } from "../components/HowTo.js";
 import { FloatingReactions, ReactionBar } from "../components/Reactions.js";
 import { Switch } from "../components/Toggles.js";
-import { type Derived, giftList, historyLines, lastGiftText, latecomers, pickOption, rollCaption, turnList, turnText } from "../lib/room.js";
+import { type Derived, giftList, historyLines, lastGiftText, latecomers, pickOption, rollCaption, turnList, teamList, turnText } from "../lib/room.js";
 import { type RollState, countdown, rollBusy, rollLocked, shownDice } from "../lib/roll.js";
 import type { useRoom } from "../lib/useRoom.js";
 import { ConfirmButton, LockButton } from "./Controls.js";
@@ -271,7 +271,7 @@ export function Game({ view, d, room, onSettled }: Props & { onSettled: () => vo
 
       <div className="game-col game-left">
         <GiftOrder view={view} />
-        <HowTo settings={view.room.settings} />
+        <HowTo settings={view.room.settings} teamsSet={teamList(view).teams.length > 0} />
         {d.showModeration && <MoreHostTools view={view} d={d} room={room} />}
       </div>
 

@@ -1,7 +1,7 @@
 // Shared contracts between server, game logic and web client.
 // Every message crossing the network is defined here as a zod schema; types are inferred from it.
 import { z } from "zod";
-import { DEFAULT_TEAM_SIZE, GIFTS_SIX_MESSAGE, MAX_BLOCKED_MONTHS, MAX_SIMULATED_PLAYERS, MAX_TEAM_SIZE, NICKNAME_MAX, ROOM_NAME_MAX, SIX_MESSAGE_MAX, isVisibleText, reactionEmojis } from "./constants.js";
+import { DEFAULT_TEAM_SIZE, GIFTS_SIX_MESSAGE, MAX_BLOCKED_MONTHS, MAX_SIMULATED_PLAYERS, MAX_TEAM_SIZE, MONTH_NAMES, NICKNAME_MAX, ROOM_NAME_MAX, SIX_MESSAGE_MAX, isVisibleText, reactionEmojis } from "./constants.js";
 import type { MonthDraw } from "./game/months.js";
 
 // zod-free values live in constants.ts so the browser bundle can import them without zod.
@@ -85,6 +85,9 @@ export const eventPayloadSchemas = {
   nickname_reset: z.object({ userId }),
   public_changed: z.object({ isPublic: z.boolean() }),
   simulated_players_changed: z.object({ added: z.array(userId), removed: z.array(userId) }),
+  teams_drawn: z.object({}),
+  teams_cleared: z.object({}),
+  team_set: z.object({ userId, team: z.int().min(1).max(MONTH_NAMES.length).nullable() }),
 } as const;
 
 export type EventType = keyof typeof eventPayloadSchemas;
@@ -108,6 +111,9 @@ export const eventVisibility: Record<EventType, "public" | "hosts"> = {
   nickname_reset: "hosts",
   public_changed: "hosts",
   simulated_players_changed: "hosts",
+  teams_drawn: "hosts",
+  teams_cleared: "hosts",
+  team_set: "hosts",
 };
 
 export type GameEvent = {
@@ -164,6 +170,10 @@ export const clientMessageSchema = z.discriminatedUnion("type", [
   msg("update_settings", { settings: settingsSchema.partial().strict() }),
   msg("add_simulated_players", { count: z.int().min(1).max(MAX_SIMULATED_PLAYERS) }),
   msg("remove_simulated_player", { userId }),
+  // Month draw, in the lobby. "new": the server picks a free number, so two hosts never mean the same one.
+  msg("draw_teams", {}),
+  msg("clear_teams", {}),
+  msg("set_team", { userId, team: z.union([z.int().min(1).max(MONTH_NAMES.length), z.literal("new"), z.null()]) }),
   msg("start", {}),
   msg("pause", {}),
   // pause: the one the host saw; a late click must not lift another host's pause.
@@ -199,6 +209,7 @@ export interface MemberView {
   isCohost: boolean;
   isSimulated: boolean;
   connected: boolean;
+  team: number | null; // month draw: set in the lobby; null for everyone = the dice form the teams
 }
 
 export interface RoomView {

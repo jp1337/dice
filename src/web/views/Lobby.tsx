@@ -6,9 +6,10 @@ import { drawnMonths } from "../../shared/game/months.js";
 import type { ClientMessage, MeResponse, PatchMeRequest, RoomView } from "../../shared/contracts.js";
 import { HowTo } from "../components/HowTo.js";
 import { Switch } from "../components/Toggles.js";
-import { type Derived, cleanText, nextBlocks, nicknameError, nicknameResponseMessage, sixMessageError } from "../lib/room.js";
+import { type Derived, cleanText, nextBlocks, nicknameError, nicknameResponseMessage, sixMessageError, teamList } from "../lib/room.js";
 import { CopyButton } from "./Controls.js";
 import { Participants } from "./Participants.js";
+import { Teams } from "./Teams.js";
 
 type Props = { view: RoomView; d: Derived; send: (message: ClientMessage) => void };
 
@@ -328,7 +329,7 @@ export function Lobby(props: Props) {
       )}
 
       {/* Open for those who play; hosts know the rules and keep the room for their tools. */}
-      <HowTo settings={view.room.settings} open={!d.showModeration} />
+      <HowTo settings={view.room.settings} teamsSet={teamList(view).teams.length > 0} open={!d.showModeration} />
 
       <section className="stack" aria-labelledby="lobby-people">
         <h2 id="lobby-people">
@@ -336,6 +337,7 @@ export function Lobby(props: Props) {
           Teilnehmer ({view.members.length}, davon {playerCount} Würfler)
         </h2>
         {!d.isGuest && <RoomLink {...props} />}
+        {view.room.settings.draw === "months" && <Teams {...props} />}
         <Participants {...props} />
       </section>
 
