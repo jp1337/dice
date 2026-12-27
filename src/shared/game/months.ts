@@ -43,9 +43,12 @@ function search(months: number[], p: number, capacity: number[], ideal: (m: numb
   const ADJACENT = 1000; // above any sum of off-turn months (at most 12)
   const counts = new Array<number>(p).fill(0);
   const memo = new Map<string, { cost: number; team: number }>();
+  // Counts determine the month. A full team cannot play again, so its identity and run no longer matter.
+  const stateKey = (last: number, run: number) =>
+    last === -1 || counts[last] === capacity[last] ? counts.join(",") : `${last}:${run}:${counts.join(",")}`;
   const best = (m: number, last: number, run: number): number => {
     if (m === months.length) return 0;
-    const key = `${m}:${last}:${run}:${counts.join(",")}`;
+    const key = stateKey(last, run);
     const known = memo.get(key);
     if (known) return known.cost;
     const first = ideal(m);
@@ -69,7 +72,7 @@ function search(months: number[], p: number, capacity: number[], ideal: (m: numb
   let last = -1;
   let run = 0;
   for (let m = 0; m < months.length; m++) {
-    const k = memo.get(`${m}:${last}:${run}:${counts.join(",")}`)!.team;
+    const k = memo.get(stateKey(last, run))!.team;
     assigned[m] = k;
     counts[k]!++;
     run = k === last ? run + 1 : 1;
