@@ -685,8 +685,8 @@ export function registerRooms(
       lobbyOnly();
       if (room.settings.draw !== "months") throw fail("no_month_draw", "Teams gibt es nur, wenn Monate verlost werden.");
     };
-    const checkTeamCount = (teams: Teams) => {
-      if (new Set(teams.values()).size > maxTeams) throw fail("too_many_teams", `Es werden nur ${maxTeams} Monate verlost, also gehen höchstens ${maxTeams} Teams.`);
+    const checkTeamCount = (teams: Teams, additional = 0) => {
+      if (new Set(teams.values()).size + additional > maxTeams) throw fail("too_many_teams", `Es werden nur ${maxTeams} Monate verlost, also gehen höchstens ${maxTeams} Teams.`);
     };
 
     switch (message.type) {
@@ -738,9 +738,11 @@ export function registerRooms(
         if (participation !== "player") throw fail("not_a_player", "Nur wer mitwürfelt, kann in ein Team.");
         const teams = teamsOf(room.members);
         if (typeof message.team === "number" && ![...teams.values()].includes(message.team)) throw fail("unknown_team", "Dieses Team gibt es nicht mehr.");
+        // Reserve a slot before moving the player: their old team may disappear in the move.
+        if (message.team === "new") checkTeamCount(teams, 1);
         const team = message.team === "new" ? freeTeam(teams) : message.team;
         if (team === before) return;
-        if (team !== null) checkTeamCount(new Map([...teams, [userId, team]]));
+        if (typeof message.team === "number") checkTeamCount(new Map([...teams, [userId, message.team]]));
         return commitTeams([{ type: "team_set", actorUserId: actorId, payload: { userId, team } }], new Map([[userId, team]]));
       }
       case "set_cohost": {

@@ -782,10 +782,15 @@ describe.skipIf(!dbUrl)("rooms with PostgreSQL", () => {
       for (const c of [ch, ...cs]) await c.close();
       await until(async () => expect(app.live.roomIds()).not.toContain(await roomIdOf(slug)));
       const again = await connect(slug, host);
+      // Moving a singleton would keep the count at twelve but allocate the invalid team number 13.
+      const singleton = again.state.members.find((m) => m.team === 1)!;
+      again.send({ type: "set_team", userId: singleton.userId, team: "new" });
+      await until(() => expect(again.errors).toEqual(["too_many_teams"]));
+      expect(again.state.members.find((m) => m.userId === singleton.userId)?.team).toBe(1);
       again.send({ type: "set_team", userId: u, team: "new" });
       again.send({ type: "update_settings", settings: { includeDecember: false } });
       again.send({ type: "start" });
-      await until(() => expect(again.errors).toEqual(["too_many_teams", "too_many_teams"]));
+      await until(() => expect(again.errors).toEqual(["too_many_teams", "too_many_teams", "too_many_teams"]));
       expect(again.state.room.status).toBe("lobby");
       again.send({ type: "update_settings", settings: { includeDecember: true } });
       again.send({ type: "start" });
@@ -794,7 +799,7 @@ describe.skipIf(!dbUrl)("rooms with PostgreSQL", () => {
       again.send({ type: "draw_teams" });
       again.send({ type: "clear_teams" });
       again.send({ type: "set_team", userId: u, team: 1 });
-      await until(() => expect(again.errors.slice(2)).toEqual(["not_in_lobby", "not_in_lobby", "not_in_lobby"]));
+      await until(() => expect(again.errors.slice(3)).toEqual(["not_in_lobby", "not_in_lobby", "not_in_lobby"]));
     });
 
     it("keeps teams right when people come and go, and over a reset", async () => {
