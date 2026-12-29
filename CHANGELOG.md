@@ -2,7 +2,7 @@
 
 ## Unreleased
 
-Initial baseline: [main at `0fded19`](https://github.com/jp1337/dice/commit/0fded1986b5cc25fc9aed5064da26c2e539e3f4a). No Git tags or GitHub releases existed at this point. This section summarizes the changes through that commit; it is not a versioned release. Container images are published separately from `main`.
+## 0.1.0 - 2026-12-29
 
 ### Added
 
@@ -20,10 +20,6 @@ Initial baseline: [main at `0fded19`](https://github.com/jp1337/dice/commit/0fde
 - The month result spreads a team's months where possible and shows names beside the month without horizontal scrolling. [#73](https://github.com/jp1337/dice/pull/73), [#75](https://github.com/jp1337/dice/pull/75)
 - One sound switch controls game sounds, and the six banner respects the dark theme. [#76](https://github.com/jp1337/dice/pull/76)
 - The privacy notice names the legal basis for processing. [#74](https://github.com/jp1337/dice/pull/74)
-
-### Deprecated
-
-### Removed
 
 ### Fixed
 
