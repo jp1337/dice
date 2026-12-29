@@ -858,17 +858,24 @@ describe.skipIf(!dbUrl)("rooms with PostgreSQL", () => {
       expect((await app.inject({ url: "/healthz" })).statusCode).toBe(200);
     });
 
-    it("rate-limits messages per connection and closes on repeated violations", async () => {
+    it("rate-limits a burst and closes on repeated violations", async () => {
       const slug = await newRoom(host);
-      const client = await connect(slug, await makeUser());
-      for (let i = 0; i < 25; i++) client.send("{}");
-      await until(() => expect(client.errors).toHaveLength(25));
-      // The connect took one message from the budget.
-      expect(client.errors.filter((e) => e === "invalid_message")).toHaveLength(MESSAGE_BURST - 1);
-      expect(client.errors.filter((e) => e === "rate_limited")).toHaveLength(26 - MESSAGE_BURST);
-      for (let i = 0; i < MAX_STRIKES + 5; i++) client.send("{}");
-      expect((await client.closed).code).toBe(1008);
-      await until(() => expect(logs.some((l) => l.msg === "ws closed" && l.reason === "rate limit")).toBe(true));
+      const user = await makeUser();
+      // Keep socket timers real but stop the budget from refilling while the runner processes this burst.
+      const clock = vi.spyOn(Date, "now").mockReturnValue(Date.now());
+      try {
+        const client = await connect(slug, user);
+        for (let i = 0; i < 25; i++) client.send("{}");
+        await until(() => expect(client.errors).toHaveLength(25));
+        // The connect took one message from the budget.
+        expect(client.errors.filter((e) => e === "invalid_message")).toHaveLength(MESSAGE_BURST - 1);
+        expect(client.errors.filter((e) => e === "rate_limited")).toHaveLength(26 - MESSAGE_BURST);
+        for (let i = 0; i < MAX_STRIKES + 5; i++) client.send("{}");
+        expect((await client.closed).code).toBe(1008);
+        await until(() => expect(logs.some((l) => l.msg === "ws closed" && l.reason === "rate limit")).toBe(true));
+      } finally {
+        clock.mockRestore();
+      }
     });
 
     it("serializes concurrent messages: 50 changes, seq without gaps", async () => {
