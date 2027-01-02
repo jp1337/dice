@@ -2,7 +2,6 @@
 // simulated players (test rooms) and "Start".
 import { type FormEvent, useEffect, useId, useRef, useState } from "react";
 import { MAX_BLOCKED_MONTHS, MAX_SIMULATED_PLAYERS, MAX_TEAM_SIZE, MONTH_NAMES, NICKNAME_MAX, SIX_MESSAGE_MAX } from "../../shared/constants.js";
-import { drawnMonths } from "../../shared/game/months.js";
 import type { ClientMessage, MeResponse, PatchMeRequest, RoomView } from "../../shared/contracts.js";
 import { HowTo } from "../components/HowTo.js";
 import { Switch } from "../components/Toggles.js";
@@ -179,7 +178,27 @@ function Settings({ view, d, send }: Props) {
               </option>
             ))}
           </select>
-          <Switch on={s.includeDecember} disabled={!d.can.settings} onChange={(on) => update({ includeDecember: on })} label="Dezember mitverlosen" />
+          <fieldset className="stack">
+            <legend>Welche Monate werden verlost?</legend>
+            <p className="hint">Mindestens ein Monat muss aktiv bleiben. Deine persönlichen Sperren stellst du unter „Du“ ein.</p>
+            <div className="month-grid">
+              {MONTH_NAMES.map((name, i) => {
+                const month = i + 1;
+                const active = s.activeMonths.includes(month);
+                return (
+                  <button
+                    key={month}
+                    type="button"
+                    aria-pressed={active}
+                    disabled={!d.can.settings || (active && s.activeMonths.length === 1)}
+                    onClick={() => send({ type: "set_month", month, active: !active })}
+                  >
+                    {name} <span aria-hidden="true">{active ? "✓" : "–"}</span>
+                  </button>
+                );
+              })}
+            </div>
+          </fieldset>
           <label htmlFor={limit}>Monate sperren: bis zu</label>
           <select id={limit} value={s.maxBlockedMonths} disabled={!d.can.settings} onChange={(event) => update({ maxBlockedMonths: Number(event.target.value) })}>
             {Array.from({ length: MAX_BLOCKED_MONTHS + 1 }, (_, n) => (
@@ -268,10 +287,11 @@ function BlockMonths({ view, d, send }: Props) {
   const [pending, setPending] = useState<number[] | null>(null);
   const confirmedKey = confirmed.join(",");
   useEffect(() => setPending((p) => (p?.join(",") === confirmedKey ? null : p)), [confirmedKey]);
-  const rules = `${settings.draw}:${settings.includeDecember}:${settings.maxBlockedMonths}`; // every state brings a new settings object
+  const rules = `${settings.draw}:${settings.activeMonths.join(",")}:${settings.maxBlockedMonths}`; // every state brings a new settings object
   useEffect(() => setPending(null), [rules]);
   const mine = pending ?? confirmed;
-  const full = mine.length >= settings.maxBlockedMonths;
+  const limit = Math.min(settings.maxBlockedMonths, settings.activeMonths.length);
+  const full = mine.length >= limit;
   const toggle = (month: number) => {
     const months = nextBlocks(pending, confirmed, month);
     setPending(months);
@@ -285,12 +305,12 @@ function BlockMonths({ view, d, send }: Props) {
       </h3>
       <p className="hint">
         {d.me?.participation === "player"
-          ? `Du kannst bis zu ${settings.maxBlockedMonths === 1 ? "einen Monat" : `${settings.maxBlockedMonths} Monate`} sperren, in denen du kein Event planen kannst.`
+          ? `Du kannst bis zu ${limit === 1 ? "einen Monat" : `${limit} Monate`} für dich sperren.`
           : "Nur wer mitwürfelt, kann Monate sperren."}{" "}
         Die Zahl zeigt, wie oft ein Monat schon gesperrt ist. Namen sieht niemand.
       </p>
       <div className="month-grid">
-        {drawnMonths(settings.includeDecember).map((month) => {
+        {settings.activeMonths.map((month) => {
           const pressed = mine.includes(month);
           return (
             <button key={month} type="button" className="month-block" aria-pressed={pressed} disabled={!d.can.blockMonths || (!pressed && full)} onClick={() => toggle(month)}>
@@ -309,6 +329,8 @@ function BlockMonths({ view, d, send }: Props) {
 export function Lobby(props: Props) {
   const { view, d, send } = props;
   const playerCount = d.players.length;
+  const teamCount = teamList(view).teams.length;
+  const tooManyTeams = view.room.settings.draw === "months" && teamCount > view.room.settings.activeMonths.length;
   return (
     <div className="lobby">
       {d.showModeration && (
@@ -319,17 +341,18 @@ export function Lobby(props: Props) {
           </h2>
           <p>Beim Start lost der Server die Reihenfolge aus allen Würflern aus.{view.room.settings.draw === "months" ? " Verlost werden die Monate." : ""}</p>
           <span className="row">
-            <button type="button" className="primary big" disabled={!d.can.start} onClick={() => send({ type: "start" })}>
+            <button type="button" className="primary big" disabled={!d.can.start || tooManyTeams} onClick={() => send({ type: "start" })}>
               Start
             </button>
           </span>
+          {tooManyTeams && <p role="alert">Es gibt mehr Teams als aktive Monate. Aktiviere mehr Monate oder lose die Teams neu aus.</p>}
           {playerCount === 0 && <p className="hint">Es gibt noch keine Würfler.</p>}
           {view.room.isTest && <SimulatedPlayers {...props} />}
         </section>
       )}
 
       {/* Open for those who play; hosts know the rules and keep the room for their tools. */}
-      <HowTo settings={view.room.settings} teamsSet={teamList(view).teams.length > 0} open={!d.showModeration} />
+      <HowTo settings={view.room.settings} teamsSet={teamCount > 0} open={!d.showModeration} />
 
       <section className="stack" aria-labelledby="lobby-people">
         <h2 id="lobby-people">

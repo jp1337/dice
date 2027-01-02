@@ -43,6 +43,13 @@
       "when": 1797896822418,
       "tag": "0005_teams",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1798915085079,
+      "tag": "0006_bingo",
+      "breakpoints": true
     }
   ]
 }

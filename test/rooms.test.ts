@@ -156,6 +156,15 @@ describe("month draw view (docs-tech/specs/2026-12-21-month-draw-design.md)", ()
     game: { ...initialGameState(), status, giftOrder: status === "finished" ? ["c", "a", "d", "b"] : [] },
   });
 
+  it("filters private blocks before the limit and assigns only the active months", () => {
+    const room = roomWith({ draw: "months", activeMonths: [6, 12], maxBlockedMonths: 1 }, "finished");
+    const view = roomView(room, "guest", config);
+    expect(view.room.blockedCounts).toEqual([0, 0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 3]);
+    expect(view.monthDraw?.teams.map((team) => team.months)).toEqual([[6], [12]]);
+    expect(view.monthDraw?.overridden).toEqual([12]);
+    expect(JSON.stringify(view)).not.toContain("blockedMonths");
+  });
+
   it("counts everyone's blocks per month, without names, whatever their participation", () => {
     const room = roomWith({ draw: "months" }, "lobby");
     const view = roomView(room, "host", config);
@@ -168,7 +177,7 @@ describe("month draw view (docs-tech/specs/2026-12-21-month-draw-design.md)", ()
   });
 
   it("carries the finished draw from the order of sixes and the blocks", () => {
-    const room = roomWith({ draw: "months", includeDecember: false }, "finished");
+    const room = roomWith({ draw: "months", activeMonths: defaultSettings.activeMonths.slice(0, 11) }, "finished");
     const blocks = new Map([...room.members].map(([id, m]) => [id, m.blockedMonths.filter((month) => month !== 12)])); // December not drawn
     expect(roomView(room, "guest", config).monthDraw).toEqual(assignMonths(["c", "a", "d", "b"], blocks, false));
     expect(roomView(room, "member", config).monthDraw?.teams.map((t) => t.members)).toEqual([["c", "a"], ["d", "b"]]);
@@ -622,6 +631,32 @@ describe.skipIf(!dbUrl)("rooms with PostgreSQL", () => {
       return { slug, ch };
     };
 
+    it("accepts only nonempty sets of real months and stores them in calendar order", async () => {
+      const { ch } = await monthsRoom();
+      for (const activeMonths of [[], [3, 3], [0], [13], [1.5]]) ch.send({ type: "update_settings", settings: { activeMonths } });
+      await until(() => expect(ch.errors).toEqual(Array(5).fill("invalid_message")));
+      expect(ch.state.room.settings.activeMonths).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]);
+      ch.send({ type: "update_settings", settings: { activeMonths: [12, 3] } });
+      await until(() => expect(ch.state.room.settings.activeMonths).toEqual([3, 12]));
+    });
+
+    it("applies rapid host toggles individually but never removes the last month", async () => {
+      const { slug, ch } = await monthsRoom();
+      const player = await connect(slug, await makeUser());
+      ch.send({ type: "update_settings", settings: { activeMonths: [2, 4, 8] } });
+      for (const month of [2, 8, 4]) ch.send({ type: "set_month", month, active: false });
+      await until(() => expect(ch.errors.length).toBeGreaterThan(0));
+      expect(ch.errors).toEqual(["invalid_months"]);
+      expect(ch.state.room.settings.activeMonths).toEqual([4]);
+      player.send({ type: "set_month", month: 8, active: true });
+      await until(() => expect(player.errors).toEqual(["forbidden"]));
+      ch.send({ type: "set_month", month: 2, active: true });
+      await until(() => expect(player.state.room.settings.activeMonths).toEqual([2, 4]));
+      ch.send({ type: "start" });
+      ch.send({ type: "set_month", month: 4, active: false });
+      await until(() => expect(ch.errors).toEqual(["invalid_months", "not_in_lobby"]));
+    });
+
     it("lets everyone block their own months in the lobby; others see counts, no names, no event", async () => {
       const { slug, ch } = await monthsRoom();
       const [u1, u2] = [await makeUser(), await makeUser()];
@@ -656,7 +691,7 @@ describe.skipIf(!dbUrl)("rooms with PostgreSQL", () => {
       const user = await makeUser();
       const cu = await connect(slug, user);
       cu.send({ type: "set_blocked_months", months: [1, 1] });
-      ch.send({ type: "update_settings", settings: { maxBlockedMonths: 1, includeDecember: false } });
+      ch.send({ type: "update_settings", settings: { maxBlockedMonths: 1, activeMonths: [1, 2, 3] } });
       await until(() => expect(cu.state.room.settings.maxBlockedMonths).toBe(1));
       cu.send({ type: "set_blocked_months", months: [1, 2] });
       cu.send({ type: "set_blocked_months", months: [12] });
@@ -676,20 +711,20 @@ describe.skipIf(!dbUrl)("rooms with PostgreSQL", () => {
       expect(cu.state.viewer).toMatchObject({ blockedMonths: [] });
     });
 
-    it("applies a lower limit or December leaving the draw without losing the stored blocks", async () => {
+    it("applies a lower limit or March leaving the draw without losing the stored blocks", async () => {
       const { slug, ch } = await monthsRoom();
       const user = await makeUser();
       const cu = await connect(slug, user);
       cu.send({ type: "set_blocked_months", months: [12, 3, 5] });
       await until(() => expect(cu.state.viewer).toMatchObject({ blockedMonths: [3, 5, 12] }));
-      ch.send({ type: "update_settings", settings: { includeDecember: false } });
-      await until(() => expect(cu.state.viewer).toMatchObject({ blockedMonths: [3, 5] }));
+      ch.send({ type: "update_settings", settings: { activeMonths: [5, 12] } });
+      await until(() => expect(cu.state.viewer).toMatchObject({ blockedMonths: [5, 12] }));
       ch.send({ type: "update_settings", settings: { maxBlockedMonths: 1 } });
-      await until(() => expect(cu.state.viewer).toMatchObject({ blockedMonths: [3] }));
-      expect(cu.state.room.blockedCounts).toEqual([0, 0, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0]);
+      await until(() => expect(cu.state.viewer).toMatchObject({ blockedMonths: [5] }));
+      expect(cu.state.room.blockedCounts).toEqual([0, 0, 0, 0, 1, 0, 0, 0, 0, 0, 0, 0]);
       const { rows } = await pool.query("select blocked_months from room_members where user_id = $1", [user.id]);
       expect(rows[0].blocked_months).toEqual([3, 5, 12]); // a host trying settings out loses nobody's choice
-      ch.send({ type: "update_settings", settings: { maxBlockedMonths: 3, includeDecember: true } });
+      ch.send({ type: "update_settings", settings: { maxBlockedMonths: 3, activeMonths: defaultSettings.activeMonths } });
       await until(() => expect(cu.state.viewer).toMatchObject({ blockedMonths: [3, 5, 12] }));
     });
 
@@ -697,6 +732,8 @@ describe.skipIf(!dbUrl)("rooms with PostgreSQL", () => {
       const { slug, ch } = await monthsRoom();
       const users = [await makeUser(), await makeUser(), await makeUser(), await makeUser()];
       const cs = await Promise.all(users.map((u) => connect(slug, u)));
+      ch.send({ type: "update_settings", settings: { activeMonths: [1, 4, 9] } });
+      await until(() => expect(ch.state.room.settings.activeMonths).toEqual([1, 4, 9]));
       cs[1]!.send({ type: "set_blocked_months", months: [1] });
       await until(() => expect(ch.state.room.blockedCounts[0]).toBe(1));
       for (const c of [ch, ...cs]) await c.close();
@@ -712,7 +749,7 @@ describe.skipIf(!dbUrl)("rooms with PostgreSQL", () => {
       );
       const viewer = await connect(slug, users[0]!);
       expect(viewer.state.room.status).toBe("finished");
-      expect(viewer.state.monthDraw).toEqual(assignMonths([a!, b!, c!, d!], new Map([[b!, [1]]]), true));
+      expect(viewer.state.monthDraw).toEqual(assignMonths([a!, b!, c!, d!], new Map([[b!, [1]]]), [1, 4, 9]));
       expect(viewer.state.monthDraw?.teams[0]?.months).not.toContain(1);
     });
 
@@ -726,6 +763,19 @@ describe.skipIf(!dbUrl)("rooms with PostgreSQL", () => {
       const stored = async () => (await pool.query("select m.user_id, m.team from room_members m join rooms r on r.id = m.room_id where r.slug = $1 and m.team is not null", [slug])).rows.length;
       return { slug, ch, users, cs, team, stored };
     };
+
+    it("lets hosts merge teams in steps after reducing the draw to one month", async () => {
+      const { ch, users, team } = await teamsRoom(3);
+      for (const user of users) ch.send({ type: "set_team", userId: user.id, team: "new" });
+      await until(() => expect(users.map((u) => team(u.id))).toEqual([1, 2, 3]));
+      ch.send({ type: "update_settings", settings: { activeMonths: [8] } });
+      ch.send({ type: "start" });
+      for (const user of users.slice(1)) ch.send({ type: "set_team", userId: user.id, team: 1 });
+      ch.send({ type: "start" });
+      await until(() => expect(ch.state.room.status).toBe("running"));
+      expect(ch.errors).toEqual(["too_many_teams"]);
+      expect(users.map((u) => team(u.id))).toEqual([1, 1, 1]);
+    });
 
     it("lets hosts draw, change and dissolve teams; everyone sees them, and they survive a reload", async () => {
       const { slug, ch, users, cs, team, stored } = await teamsRoom(4);
@@ -788,11 +838,11 @@ describe.skipIf(!dbUrl)("rooms with PostgreSQL", () => {
       await until(() => expect(again.errors).toEqual(["too_many_teams"]));
       expect(again.state.members.find((m) => m.userId === singleton.userId)?.team).toBe(1);
       again.send({ type: "set_team", userId: u, team: "new" });
-      again.send({ type: "update_settings", settings: { includeDecember: false } });
+      again.send({ type: "update_settings", settings: { activeMonths: defaultSettings.activeMonths.slice(0, 11) } });
       again.send({ type: "start" });
       await until(() => expect(again.errors).toEqual(["too_many_teams", "too_many_teams", "too_many_teams"]));
       expect(again.state.room.status).toBe("lobby");
-      again.send({ type: "update_settings", settings: { includeDecember: true } });
+      again.send({ type: "update_settings", settings: { activeMonths: defaultSettings.activeMonths } });
       again.send({ type: "start" });
       await until(() => expect(again.state.room.status).toBe("running"));
       expect(again.state.members.find((m) => m.userId === u)?.team).toBeGreaterThan(0); // joined at the start
@@ -827,11 +877,18 @@ describe.skipIf(!dbUrl)("rooms with PostgreSQL", () => {
       expect(users.map((u) => team(u.id))).toEqual([null, null]);
     });
 
+    it("restores an old room with December excluded", async () => {
+      const slug = await newRoom(host);
+      await pool.query(`update rooms set settings = (settings - 'activeMonths') || '{"draw":"months","includeDecember":false}'::jsonb where slug = $1`, [slug]);
+      const ch = await connect(slug, host);
+      expect(ch.state.room.settings.activeMonths).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]);
+    });
+
     it("loads a room stored before the month draw as a gift room", async () => {
       const slug = await newRoom(host);
-      await pool.query("update rooms set settings = settings - 'draw' - 'includeDecember' - 'maxBlockedMonths' - 'teamSize' where slug = $1", [slug]);
+      await pool.query("update rooms set settings = settings - 'draw' - 'activeMonths' - 'maxBlockedMonths' - 'teamSize' where slug = $1", [slug]);
       const ch = await connect(slug, host);
-      expect(ch.state.room.settings).toMatchObject({ draw: "gifts", includeDecember: true, maxBlockedMonths: 3, teamSize: 2 });
+      expect(ch.state.room.settings).toMatchObject({ draw: "gifts", activeMonths: defaultSettings.activeMonths, maxBlockedMonths: 3, teamSize: 2 });
       expect(ch.state.monthDraw).toBeNull();
     });
   });

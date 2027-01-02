@@ -1,5 +1,8 @@
 // The logic behind the room views, without a DOM: routing, the WebSocket client (backoff, close codes,
 // reconnect), what each viewer may click, history and result texts, the roll animation timing.
+import { createElement } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { Lobby } from "../src/web/views/Lobby.js";
 import { NEXT_ROLL_COUNTDOWN_MS, PING_INTERVAL_MS, ROLL_ANIMATION_MS, ROLL_COOLDOWN_MS } from "../src/shared/constants.js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { defaultSettings, patchMeRequestSchema } from "../src/shared/contracts.js";
@@ -666,7 +669,7 @@ describe("review fixes", () => {
   });
 
   describe("month draw", () => {
-    const months: Settings = { ...defaultSettings, draw: "months", includeDecember: false };
+    const months: Settings = { ...defaultSettings, draw: "months", activeMonths: defaultSettings.activeMonths.slice(0, 11) };
     const done = makeView({
       room: { name: "Monate", settings: months },
       game: { status: "finished", giftOrder: [BEN, ANNA, CARL, HOST] },
@@ -678,6 +681,37 @@ describe("review fixes", () => {
       ],
       overridden: [4],
     };
+
+    function lobbyHtml(activeMonths: number[], viewer = asHost, members?: MemberView[]) {
+      const view = makeView({ room: { settings: { ...months, activeMonths } }, viewer, ...(members && { members }) });
+      vi.stubGlobal("location", { origin: "https://dice.example.org" });
+      try {
+        return renderToStaticMarkup(createElement(Lobby, { view, d: deriveRoom(view, true), send: vi.fn() }));
+      } finally {
+        vi.unstubAllGlobals();
+      }
+    }
+
+    it("shows twelve host toggles, protects the last month and offers only that month for blocking", () => {
+      const html = lobbyHtml([5]);
+      const settings = html.split("<summary>Einstellungen</summary>")[1]!;
+      expect(settings.match(/aria-pressed=/g)).toHaveLength(12);
+      expect(settings).toMatch(/<button[^>]*aria-pressed="true"[^>]*disabled[^>]*>Mai/);
+      expect(settings.match(/aria-pressed="false"/g)).toHaveLength(11);
+      expect(html.match(/class="month-block"/g)).toHaveLength(1);
+      expect(html).not.toContain("ab Januar");
+      expect(lobbyHtml([5], asCohost)).toContain("Welche Monate werden verlost?");
+      expect(lobbyHtml([5], { kind: "guest" })).not.toContain("Welche Monate werden verlost?");
+    });
+
+    it("warns and disables Start and new teams when the selection shrinks below the team count", () => {
+      const players = [member(ANNA, "Anna", { team: 1 }), member(BEN, "Ben", { team: 2 })];
+      const html = lobbyHtml([7], asHost, players);
+      expect(html).toContain("Es gibt mehr Teams als aktive Monate.");
+      expect(html).toMatch(/<button[^>]*disabled[^>]*>Start<\/button>/);
+      expect(html).toMatch(/<option value="new" disabled/);
+      expect(lobbyHtml([7, 9], asHost, players)).not.toContain("Es gibt mehr Teams als aktive Monate.");
+    });
 
     it("lists each month with its team, and marks a month given against a block", () => {
       const view = { ...done, monthDraw: draw };

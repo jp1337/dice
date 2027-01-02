@@ -14,6 +14,16 @@ describe("drawnMonths", () => {
   });
 });
 
+it("draws only active months, in calendar order, with at most one team per month", () => {
+  const draw = assignMonths(people(8), none, [3, 10]);
+  expect(draw.teams.map((team) => team.months)).toEqual([[3], [10]]);
+  expect(draw.teams.flatMap((team) => team.members).sort()).toEqual(people(8));
+});
+
+it("keeps ideal turns when a calendar gap separates the last team's months", () => {
+  expect(assignMonths(people(4), none, [1, 2, 7]).teams.map((team) => team.months)).toEqual([[1], [2, 7]]);
+});
+
 describe("assignMonths without blocks", () => {
   it("draws nothing without people", () => {
     expect(assignMonths([], none, true)).toEqual({ teams: [], overridden: [] });

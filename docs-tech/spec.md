@@ -64,10 +64,30 @@ The gift order so far is visible to everyone throughout.
 ## Month draw
 
 A room can draw months instead of a gift order (`draw: "months"`): teams of `teamSize` (1–5, default 2) from the order of sixes,
-months handed out in turns, December optional (`includeDecember`), up to `maxBlockedMonths` (0–3) blocked
+months handed out in turns, any set of months selectable (`activeMonths`, all twelve by default), up to `maxBlockedMonths` (0–3) blocked
 months per person. The server computes the result (`RoomView.monthDraw`); others see only block counts.
 Hosts and co-hosts can draw or set the teams in the lobby instead ([design](specs/2026-12-22-teams-in-lobby-design.md)).
-Rules and reasons: [specs/2026-12-21-month-draw-design.md](specs/2026-12-21-month-draw-design.md).
+Rules and reasons: [specs/2026-12-21-month-draw-design.md](specs/2026-12-21-month-draw-design.md), individual month
+switches: [specs/2027-01-02-month-selection-design.md](specs/2027-01-02-month-selection-design.md).
+
+## Yearly bingo
+
+A separate page `/bingo` next to the rooms, independent of a room or a game: every signed-in Discord member fills one
+5 × 5 card per year (2027 and later) and stamps the fields as the year goes. Card texts are free text; each cell takes at
+most `CELL_MAX` characters and follows the same rule as a nickname. The board, the stamps and the celebration run on the
+client ([bingo.ts](../src/shared/bingo.ts)); the API stores the card.
+
+- **Draft:** one card per person and year, editable and saved automatically, private — nobody else sees it, hosts included.
+- **Publish:** only with all 25 cells filled and after a confirmation; afterwards the texts are locked and every signed-in
+  member sees the card with display name and stamps (not guests).
+- **Stamps:** one of `STAMPS` (🦆 ❤️ ⭐ 🐸 🎉 🔥 ✅) per cell, free choice, removable by the owner only. Changing a stamp
+  replaces it; the same stamp on the same cell takes it off.
+- **Progress:** marked cells plus completed lines (rows, columns, both diagonals); a new bingo shows confetti.
+- **Compare:** published cards of the year side by side, read-only.
+- **Writes carry the revision** they were read with; a stale one is refused (409) instead of overwriting a newer card.
+- **Retention:** 90 days after the year ends, in UTC and independent of `RETENTION_DAYS`.
+
+Design and reasons: [specs/2027-01-02-yearly-bingo-design.md](specs/2027-01-02-yearly-bingo-design.md).
 
 ## Fairness
 
@@ -150,6 +170,10 @@ Stored as `bytea`, served at `GET /avatars/:userId/:hash` with a session, `immut
 Tables and columns: [`src/server/db/schema.ts`](../src/server/db/schema.ts). Host status is computed
 from configuration at runtime; room slugs are random and not guessable.
 
+`bingo_cards` is the one table outside the game: one row per person and year (`primary key (year, owner)`),
+with the 25 cells, the publication status, the emoji stamps (index → emoji) and a revision for the
+optimistic lock. It goes with the user (`on delete cascade`) and 90 days after its year ends.
+
 The game state is never stored; it is `reduce(events, settings) -> GameState` over the append-only
 `game_events`. Types, payloads and per-type visibility: [`src/shared/contracts.ts`](../src/shared/contracts.ts).
 
@@ -168,8 +192,9 @@ The game state is never stored; it is `reduce(events, settings) -> GameState` ov
 
 **HTTP:** `GET /auth/login`, `GET /auth/callback`, `POST /auth/logout` · `GET`/`PATCH /api/me` (nickname
 only) · `POST /api/rooms` (hosts), `GET /api/rooms/:slug` (without session: 401 unless public) · `GET /r/:slug`
-· `GET /healthz` (database check, no details) · `GET /impressum`, `/datenschutz`, `/robots.txt` ·
-`GET /avatars/:userId/:hash`.
+· `GET /bingo` (the page) with `GET`/`PUT /api/bingo/:year` (session required, `PUT` additionally an `Origin`
+check; the response holds the own card and the published cards of the year) · `GET /healthz` (database check, no details) ·
+`GET /impressum`, `/datenschutz`, `/robots.txt` · `GET /avatars/:userId/:hash`.
 
 **WebSocket `/ws/rooms/:slug`:** session cookie plus `Origin` check against `BASE_URL`.
 
@@ -177,7 +202,7 @@ only) · `POST /api/rooms` (hosts), `GET /api/rooms/:slug` (without session: 401
 | --- | --- |
 | Any member | `set_participation` (self, lobby only), `react` |
 | Player | `roll`, `claim_last_place` (last player only) |
-| Host, co-host | `set_participation` (anyone), `update_settings`, `add_simulated_players`, `remove_simulated_player`, `draw_teams`, `clear_teams`, `set_team`, `start`, `pause`, `continue`, `skip`, `roll_for`, `remove_player`, `add_player`, `assign_last_place`, `undo`, `set_public`, `reset_nickname`, `end`, `reset` |
+| Host, co-host | `set_participation` (anyone), `update_settings`, `set_month`, `add_simulated_players`, `remove_simulated_player`, `draw_teams`, `clear_teams`, `set_team`, `start`, `pause`, `continue`, `skip`, `roll_for`, `remove_player`, `add_player`, `assign_last_place`, `undo`, `set_public`, `reset_nickname`, `end`, `reset` |
 | Host only | `set_cohost` |
 | Server | `state` (full room and game state after every change, filtered per recipient), `rolled` (animation trigger), `reactions` (batched), `error` (code + German text) |
 

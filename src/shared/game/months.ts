@@ -10,8 +10,8 @@ export type MonthDraw = { teams: MonthTeam[]; overridden: number[] }; // overrid
 export const drawnMonths = (includeDecember: boolean) => Array.from({ length: includeDecember ? 12 : 11 }, (_, i) => i + 1);
 
 // teams: set in the lobby, else formed from the places by teamSize.
-export function assignMonths(order: readonly string[], blocks: ReadonlyMap<string, readonly number[]>, includeDecember: boolean, teamSize = DEFAULT_TEAM_SIZE, teams: Teams = new Map()): MonthDraw {
-  const months = drawnMonths(includeDecember);
+export function assignMonths(order: readonly string[], blocks: ReadonlyMap<string, readonly number[]>, selection: boolean | readonly number[], teamSize = DEFAULT_TEAM_SIZE, teams: Teams = new Map()): MonthDraw {
+  const months = typeof selection === "boolean" ? drawnMonths(selection) : [...selection];
   if (order.length === 0) return { teams: [], overridden: [] };
   const members = teams.size > 0 ? teamsByPlace(order, teams) : formTeams(order, teamSize, months.length); // one team per month at most
   const p = members.length;
@@ -46,6 +46,7 @@ function search(months: number[], p: number, capacity: number[], ideal: (m: numb
   // Counts determine the month. A full team cannot play again, so its identity and run no longer matter.
   const stateKey = (last: number, run: number) =>
     last === -1 || counts[last] === capacity[last] ? counts.join(",") : `${last}:${run}:${counts.join(",")}`;
+  const runLength = (m: number, sameTeam: boolean, run: number) => sameTeam && months[m] === months[m - 1]! + 1 ? run + 1 : 1;
   const best = (m: number, last: number, run: number): number => {
     if (m === months.length) return 0;
     const key = stateKey(last, run);
@@ -55,7 +56,7 @@ function search(months: number[], p: number, capacity: number[], ideal: (m: numb
     let result = { cost: Infinity, team: -1 };
     for (const k of [first, ...Array.from({ length: p }, (_, i) => i).filter((i) => i !== first)]) {
       if (counts[k]! >= capacity[k]! || blocked[k]!.has(months[m]!)) continue;
-      const nextRun = k === last ? run + 1 : 1;
+      const nextRun = runLength(m, k === last, run);
       const here = (k === first ? 0 : 1) + (nextRun > 1 ? ADJACENT * 12 ** (nextRun - 2) : 0);
       if (here >= result.cost) continue; // cannot beat it: the ideal team comes first, so this ends most searches at once
       counts[k]!++;
@@ -75,7 +76,7 @@ function search(months: number[], p: number, capacity: number[], ideal: (m: numb
     const k = memo.get(stateKey(last, run))!.team;
     assigned[m] = k;
     counts[k]!++;
-    run = k === last ? run + 1 : 1;
+    run = runLength(m, k === last, run);
     last = k;
   }
   return assigned;

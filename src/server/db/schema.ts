@@ -88,3 +88,12 @@ export const gameEvents = pgTable(
   },
   (t) => [unique().on(t.roomId, t.seq)],
 );
+
+export const bingoCards = pgTable("bingo_cards", {
+  year: smallint().notNull(),
+  owner: uuid().notNull().references(() => users.id, { onDelete: "cascade" }),
+  revision: integer().notNull().default(1),
+  cells: jsonb().$type<string[]>().notNull(),
+  published: boolean().notNull().default(false),
+  stamps: jsonb().$type<Record<number, string>>().notNull().default({}),
+}, (t) => [primaryKey({ columns: [t.year, t.owner] })]);
