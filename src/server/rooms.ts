@@ -189,8 +189,8 @@ const drawCache = new WeakMap<GameState, MonthDraw>();
 // Month draw: the stored blocks that count under the room's current settings (lowest months first). Stored
 // blocks are never trimmed, so a host trying settings out in the lobby loses nobody's choice.
 export function allowedBlocks(months: readonly number[], settings: Settings) {
-  if (settings.draw !== "months") return [...months];
-  const drawn = drawnMonths(settings.includeDecember);
+  if (settings.draw !== "months") return [];
+  const drawn = settings.activeMonths;
   return months.filter((m) => drawn.includes(m)).slice(0, settings.maxBlockedMonths);
 }
 
@@ -275,7 +275,7 @@ export function roomView(room: RoomData & Pick<Room, "sockets" | "guests">, audi
     },
     members,
     game: { ...room.game, history },
-    monthDraw: months ? cachedDraw(room.game, () => assignMonths(room.game.giftOrder, blocks, room.settings.includeDecember, room.settings.teamSize, teamsOf(room.members))) : null,
+    monthDraw: months ? cachedDraw(room.game, () => assignMonths(room.game.giftOrder, blocks, room.settings.activeMonths, room.settings.teamSize, teamsOf(room.members))) : null,
   };
 }
 
@@ -333,7 +333,9 @@ export function registerRooms(
     const events = eventRows.map(
       (e) => ({ seq: e.seq, type: e.type, actorUserId: e.actorUserId, payload: e.payload, createdAt: e.createdAt.toISOString() }) as GameEvent,
     );
-    const settings = { ...defaultSettings, ...row.settings }; // rooms stored before a setting existed
+    // Older rooms had only a December switch (or no month settings at all).
+    const { includeDecember, ...stored } = row.settings as Partial<Settings> & { includeDecember?: boolean };
+    const settings = { ...defaultSettings, activeMonths: drawnMonths(includeDecember !== false), ...stored };
     return {
       id: row.id,
       slug: row.slug,
@@ -672,7 +674,7 @@ export function registerRooms(
 
     // Month draw teams: the number by user id, null takes someone out.
     type TeamChange = ReadonlyMap<string, number | null>;
-    const maxTeams = drawnMonths(room.settings.includeDecember).length;
+    const maxTeams = room.settings.activeMonths.length;
     const writeTeams = async (tx: Tx, change: TeamChange) => {
       for (const [userId, team] of change) await tx.update(roomMembers).set({ team }).where(memberRow(userId));
     };
@@ -686,7 +688,7 @@ export function registerRooms(
       if (room.settings.draw !== "months") throw fail("no_month_draw", "Teams gibt es nur, wenn Monate verlost werden.");
     };
     const checkTeamCount = (teams: Teams, additional = 0) => {
-      if (new Set(teams.values()).size + additional > maxTeams) throw fail("too_many_teams", `Es werden nur ${maxTeams} Monate verlost, also gehen höchstens ${maxTeams} Teams.`);
+      if (new Set(teams.values()).size + additional > maxTeams) throw fail("too_many_teams", `Zu viele Teams. Aktiviert mehr Monate oder reduziert die Zahl der Teams auf ${maxTeams}.`);
     };
 
     switch (message.type) {
@@ -701,6 +703,16 @@ export function registerRooms(
           write: (tx) => tx.update(roomMembers).set({ participation, team: null }).where(memberRow(member.userId)), // a spectator has no team, a new player none yet
           apply: () => Object.assign(member, { participation, team: null }),
         });
+      }
+      case "set_month": {
+        if (!canModerate) throw forbidden();
+        lobbyOnly();
+        // Apply each button to the latest state, even when two hosts click before the next broadcast.
+        const active = new Set(room.settings.activeMonths);
+        if (message.active) active.add(message.month);
+        else active.delete(message.month);
+        if (!active.size) throw fail("invalid_months", "Mindestens ein Monat muss aktiv bleiben.");
+        return commit(room, { settings: { ...room.settings, activeMonths: [...active].sort((a, b) => a - b) } });
       }
       case "update_settings": {
         if (!canModerate) throw forbidden();
@@ -742,7 +754,7 @@ export function registerRooms(
         if (message.team === "new") checkTeamCount(teams, 1);
         const team = message.team === "new" ? freeTeam(teams) : message.team;
         if (team === before) return;
-        if (typeof message.team === "number") checkTeamCount(new Map([...teams, [userId, message.team]]));
+        // Joining an existing team never increases the count. Allow gradual merges after months were removed.
         return commitTeams([{ type: "team_set", actorUserId: actorId, payload: { userId, team } }], new Map([[userId, team]]));
       }
       case "set_cohost": {
@@ -837,7 +849,7 @@ export function registerRooms(
         const teams = room.settings.draw === "months" ? teamsOf(room.members) : new Map<string, number>();
         if (!change) {
           if (message.type !== "start") return commit(room, { events });
-          checkTeamCount(teams); // December may have left the draw after the teams were set
+          checkTeamCount(teams); // months may have left the draw after the teams were set
           return commitTeams(events, fillTeams(playersOf(room.members), teams, room.settings.teamSize, maxTeams, timing.randomInt));
         }
         const member = room.members.get(change.userId)!;

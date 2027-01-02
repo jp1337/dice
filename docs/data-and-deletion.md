@@ -4,7 +4,8 @@
 
 | Table | Personal data | Deleted |
 | --- | --- | --- |
-| `users` | Discord ID, username, display name, own nickname, avatar image, last login. No e-mail. Simulated players of test rooms ("Testspieler 1") are rows without any of it | No room membership left and last login older than `RETENTION_DAYS`; simulated players with their test room |
+| `users` | Discord ID, username, display name, own nickname, avatar image, last login. No e-mail. Simulated players of test rooms ("Testspieler 1") are rows without any of it | No room membership, bingo card or valid session left and last login older than `RETENTION_DAYS`; simulated players with their test room |
+| `bingo_cards` | Owner, year, 25 texts, publication status, revision and emoji stamps. Only the owner sees drafts. After confirmation, signed-in Discord members see the card and display name | 90 days after the calendar year ends (UTC), or with the user |
 | `sessions` | Hash of the session token, expiry | Expire after 7 days, deleted at the next daily run; and with the user |
 | `rooms` | Room name, who created it | `RETENTION_DAYS` after the last activity in the room |
 | `room_members` | Who is in which room, as player or spectator, co-host; in a month draw the team, and the months a member blocked (others see only counts) | With the room or the user |
@@ -23,7 +24,8 @@ The app deletes at startup and then once a day (`RETENTION_DAYS`, default 90):
 | Sessions | Expired ones (they stop working at expiry; logout deletes immediately) |
 | Rooms, with members and events | `RETENTION_DAYS` after the last activity in the room |
 | Simulated players | Together with their test room |
-| Users | In no room any more, no valid session, and last login older than `RETENTION_DAYS` |
+| Bingo cards (including drafts) | 90 days after year-end, independent of `RETENTION_DAYS` |
+| Users | No remaining room membership or bingo card, no valid session, and last login older than `RETENTION_DAYS` |
 
 Each run logs only counts.
 
@@ -40,7 +42,7 @@ docker compose exec postgres psql -U dice dice
 SELECT id, discord_id, username, display_name, nickname, last_login_at
 FROM users WHERE discord_id = '<discord-id>' OR username = '<username>';
 
--- 2. Delete. Sessions and room memberships go with the row (ON DELETE CASCADE);
+-- 2. Delete. Sessions, bingo cards and room memberships go with the row (ON DELETE CASCADE);
 --    rooms they created and events they caused stay, with the reference set to NULL.
 DELETE FROM users WHERE id = '<id from step 1>';
 ```

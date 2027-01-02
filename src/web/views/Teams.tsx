@@ -1,6 +1,5 @@
 // Month draw: the teams in the lobby. Everyone sees them; hosts and co-hosts draw, change and dissolve them.
 import type { ClientMessage, MemberView, RoomView } from "../../shared/contracts.js";
-import { drawnMonths } from "../../shared/game/months.js";
 import { type Derived, teamList } from "../lib/room.js";
 import { ConfirmButton } from "./Controls.js";
 
@@ -10,7 +9,7 @@ export function Teams({ view, d, send }: Props) {
   const { teams, without } = teamList(view);
   const set = teams.length > 0;
   if (!d.showModeration && !set) return null;
-  const full = teams.length >= drawnMonths(view.room.settings.includeDecember).length;
+  const full = teams.length >= view.room.settings.activeMonths.length;
   const groups = [...teams.map((t) => ({ key: `team-${t.team}`, name: `Team ${t.team}`, members: t.members })), ...(without.length > 0 ? [{ key: "without", name: "Ohne Team", members: without }] : [])];
 
   const select = (m: MemberView) => (

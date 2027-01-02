@@ -18,7 +18,7 @@ describe.skipIf(!url)("with PostgreSQL", () => {
       await runMigrations(pool);
       await runMigrations(pool);
       const { rows } = await pool.query("select table_name from information_schema.tables where table_schema = 'public' order by 1");
-      expect(rows.map((r) => r.table_name)).toEqual(["game_events", "room_members", "rooms", "sessions", "users"]);
+      expect(rows.map((r) => r.table_name)).toEqual(["bingo_cards", "game_events", "room_members", "rooms", "sessions", "users"]);
     } finally {
       await pool.end();
     }
@@ -35,7 +35,7 @@ describe.skipIf(!url)("with PostgreSQL", () => {
     try {
       await Promise.all(pools.map((pool) => runMigrations(pool)));
       const { rows } = await pools[0]!.query("select count(*)::int as n from information_schema.tables where table_schema = 'public'");
-      expect(rows[0].n).toBe(5);
+      expect(rows[0].n).toBe(6);
     } finally {
       await Promise.all(pools.map((pool) => pool.end()));
       await admin.query(`drop database ${name}`);

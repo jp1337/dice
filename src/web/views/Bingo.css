@@ -1,0 +1,52 @@
+.bingo {
+  max-width: 58rem;
+  margin: 0 auto;
+  padding-bottom: 2rem;
+}
+.bingo header { justify-content: center; }
+.bingo h1 { margin: 0.6rem; }
+.bingo .card { min-width: 0; }
+.bingo-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: clamp(3px, 1vw, 8px);
+}
+.bingo-grid > * {
+  min-width: 0;
+  min-height: 5rem;
+  box-sizing: border-box;
+  padding: clamp(2px, 1vw, 8px);
+  font: inherit;
+  color: var(--fg);
+  background: var(--field);
+  border: 2px solid var(--edge);
+  border-radius: 0;
+  resize: vertical;
+  overflow-wrap: anywhere;
+}
+.bingo-grid textarea:focus {
+  outline: 3px solid var(--focus);
+  z-index: 1;
+}
+@media (max-width: 36rem) {
+  .bingo .card { padding: 10px 6px; }
+  .bingo-grid > :not(textarea) { font-size: 0.85rem; }
+}
+.bingo-grid > :not(textarea) {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: stretch;
+  gap: 4px;
+  white-space: pre-wrap;
+  text-align: center;
+  box-shadow: inset 0 -4px 0 var(--shadow);
+}
+.bingo-grid button:hover:not(:disabled) { border-color: var(--focus); }
+.bingo-grid .bingo-mark { background: var(--tint-meadow); }
+.bingo-grid .bingo-win { background: var(--tint-wheat); border-color: var(--wheat-dark); }
+.bingo-grid span, .bingo-stamps button { font-size: 1.4rem; }
+.bingo-stamps button { min-width: 44px; padding: 4px; }
+.bingo-stamps [aria-pressed="true"] { background: var(--tint-meadow); outline: 4px solid var(--holly-light); }
+.bingo-stamps button:focus-visible { outline: 4px solid var(--focus); }
+.bingo summary { margin-bottom: 12px; overflow-wrap: anywhere; }

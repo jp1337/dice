@@ -3,6 +3,7 @@ import { createRoot } from "react-dom/client";
 import { DieFace } from "./components/Dice.js";
 import { SoundToggle, ThemeToggle } from "./components/Toggles.js";
 import { parseRoute } from "./lib/routes.js";
+import { BingoPage } from "./views/Bingo.js";
 import { RoomPage } from "./views/RoomPage.js";
 import { StartPage } from "./views/Start.js";
 import "./views/views.css";
@@ -24,6 +25,7 @@ function App() {
             <StartPage />
           </div>
         )}
+        {route.page === "bingo" && <BingoPage />}
         {route.page === "room" && <RoomPage slug={route.slug} />}
       </main>
       <footer>

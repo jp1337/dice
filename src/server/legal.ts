@@ -54,7 +54,7 @@ export function impressumHtml(legal: Legal | null, css: string | null = null) {
   return page("Impressum", `<p>Angaben gemäß § 5 DDG</p>\n${contact(legal)}${note}`, css);
 }
 
-export const PRIVACY_UPDATED = "22. Dezember 2026";
+export const PRIVACY_UPDATED = "2. Januar 2027";
 
 export type PrivacyServices = { cloudflare: boolean; crowdsec: boolean; retentionDays?: number; logDays?: number; backupDays?: number };
 
@@ -97,10 +97,10 @@ ${legal ? contact(legal) : notConfigured}
 <p>Eine E-Mail-Adresse wird nicht gespeichert. Die Zugangsschlüssel von Discord werden nach der Anmeldung verworfen.</p>
 
 <h2>Zweck</h2>
-<p>Die Daten dienen der Durchführung des Würfelspiels und dem Schutz vor Missbrauch. Die vollständige IP-Adresse verwendet die App nur im Arbeitsspeicher, um zu viele Anfragen zu begrenzen. In die Protokolle schreibt sie die IP-Adresse nur gekürzt.</p>
+<p>Die Daten dienen der Durchführung des Würfelspiels und des Jahresbingos und dem Schutz vor Missbrauch. Die vollständige IP-Adresse verwendet die App nur im Arbeitsspeicher, um zu viele Anfragen zu begrenzen. In die Protokolle schreibt sie die IP-Adresse nur gekürzt.</p>
 
 <h2>Rechtsgrundlage</h2>
-<p>Rechtsgrundlage ist Art. 6 Abs. 1 Buchst. f DSGVO (berechtigtes Interesse). Bei den Spieldaten ist das die gemeinsame Verlosung, bei den Protokollen und Schutzdiensten der sichere Betrieb der Seite.</p>
+<p>Rechtsgrundlage ist Art. 6 Abs. 1 Buchst. f DSGVO (berechtigtes Interesse). Bei den Spieldaten ist das die gemeinsame Verlosung und das Jahresbingo, bei den Protokollen und Schutzdiensten der sichere Betrieb der Seite.</p>
 
 <h2>Anmeldung über Discord</h2>
 <p>Die Anmeldung läuft über Discord (Discord Inc., USA). Dafür wird der Browser auf die Webseite von Discord weitergeleitet. Dort gilt die <a href="https://discord.com/privacy">Datenschutzerklärung von Discord</a>.</p>
@@ -110,6 +110,7 @@ ${legal ? contact(legal) : notConfigured}
 <h2>Wer was sieht</h2>
 <p>Angemeldete Personen in einem Raum sehen von den anderen Teilnehmern Anzeigename oder Spitzname, Avatar, Rolle, Verbindungsstatus und Würfe. Hosts sehen zusätzlich den Discord-Namen. Hosts und Co-Hosts können Spitznamen zurücksetzen.</p>
 <p>Neue Räume sind öffentlich; ein Host kann das für jeden Raum ausschalten. In einem öffentlichen Raum sehen auch Personen ohne Anmeldung, die den Raum-Link haben, den Spielverlauf und die Mitspieler: Anzeigename, Rolle und Verbindungsstatus der Würfler und aller, die im Verlauf vorkommen (etwa ein Host, der für jemanden würfelt), dazu eine zufällige interne Kennung je Person, aber ohne Avatare, Discord-IDs und Benutzernamen. Solange der Raum öffentlich ist, zeigt er angemeldeten Personen einen Hinweis.</p>
+<p>Beim Jahresbingo speichern wir pro Person und Jahr die Feldtexte, Emoji-Stempel, Version und den Veröffentlichungsstatus. Deinen Entwurf siehst nur du. Erst nach deiner Bestätigung sehen alle angemeldeten Mitglieder unseres Discord-Servers deine Karte mit Anzeigename und Stempeln.</p>
 <p>Emoji-Reaktionen erscheinen ohne Namen bei allen im Raum und werden nicht gespeichert.</p>
 <p>In welchem Team du bist, sehen alle im Raum, in einem öffentlichen Raum auch Personen ohne Anmeldung. Gesperrte Monate sieht niemand mit deinem Namen, auch kein Host. Alle im Raum sehen nur, wie oft ein Monat gesperrt ist. Muss ein Team einen Monat trotz Sperre übernehmen, steht das im Ergebnis bei diesem Monat, außer das Team besteht nur aus einer Person.</p>
 
@@ -128,7 +129,8 @@ ${protection(services)}
 <p>Die App löscht beim Start und danach einmal täglich automatisch:</p>
 <ul>
 <li>Räume samt Teilnahmen, Würfen und Ereignissen ${days} Tage nach der letzten Aktivität im Raum</li>
-<li>Nutzer samt Avatar, Spitzname und Sitzungen, wenn sie in keinem Raum mehr Mitglied sind und ihr letzter Login mehr als ${days} Tage zurückliegt</li>
+<li>Bingokarten einschließlich Entwürfen 90 Tage nach Ablauf des jeweiligen Kalenderjahrs (UTC), auch bei längerer Inaktivität</li>
+<li>Nutzer samt Avatar, Spitzname und Sitzungen, wenn sie in keinem Raum mehr Mitglied sind, keine Bingokarte und keine gültige Sitzung mehr haben und ihr letzter Login mehr als ${days} Tage zurückliegt</li>
 <li>abgelaufene Sitzungen: Sie gelten ab Ablauf nicht mehr und werden beim nächsten täglichen Lauf gelöscht</li>
 </ul>
 <p>Beim Abmelden löscht die App die Sitzung sofort.</p>

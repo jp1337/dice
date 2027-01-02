@@ -1,6 +1,7 @@
 // Shared contracts between server, game logic and web client.
 // Every message crossing the network is defined here as a zod schema; types are inferred from it.
 import { z } from "zod";
+import { CELL_MAX } from "./bingo.js";
 import { DEFAULT_TEAM_SIZE, GIFTS_SIX_MESSAGE, MAX_BLOCKED_MONTHS, MAX_SIMULATED_PLAYERS, MAX_TEAM_SIZE, MONTH_NAMES, NICKNAME_MAX, ROOM_NAME_MAX, SIX_MESSAGE_MAX, isVisibleText, reactionEmojis } from "./constants.js";
 import type { MonthDraw } from "./game/months.js";
 
@@ -40,7 +41,9 @@ export const settingsSchema = z.object({
   reactions: z.boolean(),
   // Month draw (docs-tech/specs/2026-12-21-month-draw-design.md)
   draw: z.enum(["gifts", "months"]),
-  includeDecember: z.boolean(),
+  activeMonths: z.array(z.int().min(1).max(MONTH_NAMES.length)).min(1).max(MONTH_NAMES.length)
+    .refine((months) => new Set(months).size === months.length)
+    .transform((months) => months.sort((a, b) => a - b)),
   maxBlockedMonths: z.int().min(0).max(MAX_BLOCKED_MONTHS),
   teamSize: z.int().min(1).max(MAX_TEAM_SIZE), // people per month
 });
@@ -52,7 +55,7 @@ export const defaultSettings: Settings = {
   sixMessage: GIFTS_SIX_MESSAGE,
   reactions: true,
   draw: "gifts",
-  includeDecember: true,
+  activeMonths: MONTH_NAMES.map((_, i) => i + 1),
   maxBlockedMonths: MAX_BLOCKED_MONTHS,
   teamSize: DEFAULT_TEAM_SIZE,
 };
@@ -167,6 +170,7 @@ export const clientMessageSchema = z.discriminatedUnion("type", [
   msg("roll", {}),
   msg("claim_last_place", {}),
   // Host and co-host
+  msg("set_month", { month: z.int().min(1).max(MONTH_NAMES.length), active: z.boolean() }),
   msg("update_settings", { settings: settingsSchema.partial().strict() }),
   msg("add_simulated_players", { count: z.int().min(1).max(MAX_SIMULATED_PLAYERS) }),
   msg("remove_simulated_player", { userId }),
@@ -247,6 +251,17 @@ export interface MeResponse {
   avatarUrl: string | null; // /avatars/:userId/:hash, null = initials placeholder
   isHost: boolean; // listed in HOST_DISCORD_IDS; only hosts may create rooms
 }
+
+// ---------------------------------------------------------------------------------------------
+// HTTP: the yearly bingo (specs/2027-01-02-yearly-bingo-design.md)
+
+// A cell is empty while the card is a draft; filled, it is free text others see, so it follows the
+// same rule as a nickname or a room name (visibleText above). Whitespace alone counts as empty.
+const bingoCell = z
+  .string()
+  .transform((text) => text.normalize("NFC").trim())
+  .pipe(z.union([z.literal(""), visibleText(CELL_MAX)]));
+export const bingoCellsSchema = z.array(bingoCell).length(25);
 
 // ---------------------------------------------------------------------------------------------
 // HTTP: rooms and profile (spec 7)

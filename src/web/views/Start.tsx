@@ -103,6 +103,15 @@ function CreateRoom() {
 }
 
 export function StartPage() {
+  return (
+    <>
+      <RoomStart />
+      <a className="button" href="/bingo">🦆 Jahresbingo spielen</a>
+    </>
+  );
+}
+
+function RoomStart() {
   // undefined = loading, null = not logged in
   const [me, setMe] = useState<MeResponse | null | undefined>(undefined);
   const [failed, setFailed] = useState(false);

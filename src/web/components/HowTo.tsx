@@ -1,14 +1,15 @@
 // The rules in four lines (spec "Rules"), worded after the room's current settings.
+import { MONTH_NAMES } from "../../shared/constants.js";
 import type { Settings } from "../../shared/contracts.js";
 
 // Teams follow the places; where the numbers do not divide evenly, a team is a little bigger or smaller (months.ts).
 function teamsText(size: number) {
-  if (size === 1) return "Danach gehen die Monate reihum an die Plätze, ab Januar. Bei mehr Personen als Monaten sind einige zu zweit oder mehr.";
+  if (size === 1) return "Danach gehen die Monate reihum an die Plätze. Bei mehr Personen als Monaten sind einige zu zweit oder mehr.";
   const teams = size === 2 ? "Platz 1 und 2 sind ein Team, Platz 3 und 4 das nächste und so weiter." : `Platz 1 bis ${size} sind ein Team, die nächsten ${size} das nächste und so weiter.`;
-  return `Danach werden Teams gebildet: ${teams} Geht es nicht genau auf, werden Teams etwas größer oder kleiner. Die Monate gehen reihum an die Teams, ab Januar.`;
+  return `Danach werden Teams gebildet: ${teams} Geht es nicht genau auf, werden Teams etwas größer oder kleiner. Die Monate gehen reihum an die Teams.`;
 }
 
-const SET_TEAMS = "Die Teams stehen schon fest. Der beste Platz im Team entscheidet, welches Team zuerst kommt. Die Monate gehen dann reihum an die Teams, ab Januar.";
+const SET_TEAMS = "Die Teams stehen schon fest. Der beste Platz im Team entscheidet, welches Team zuerst kommt. Die Monate gehen dann reihum an die Teams.";
 
 export function HowTo({ settings, teamsSet = false, open = false }: { settings: Settings; teamsSet?: boolean; open?: boolean }) {
   return (
@@ -20,6 +21,7 @@ export function HowTo({ settings, teamsSet = false, open = false }: { settings: 
           {settings.draw === "months" ? (
             <>
               <strong>Eine 6</strong> holt den nächsten Platz. Wer eine 6 hat, ist fertig. {teamsSet ? SET_TEAMS : teamsText(settings.teamSize)} Wer früh eine 6 hat, bekommt nie mehr Monate als die anderen. Gesperrte Monate bekommst du nur, wenn es gar nicht anders geht.
+              <p>Verlost werden nur die ausgewählten Monate: {settings.activeMonths.map((month) => MONTH_NAMES[month - 1]).join(", ")}.</p>
             </>
           ) : (
             <>

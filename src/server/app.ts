@@ -11,6 +11,7 @@ import fastifyWebsocket from "@fastify/websocket";
 import Fastify, { type FastifyError, type FastifyReply, type FastifyRequest, LogController } from "fastify";
 import { drizzle } from "drizzle-orm/node-postgres";
 import type { Pool } from "pg";
+import { registerBingo } from "./bingo.js";
 import { registerAuth } from "./auth.js";
 import type { Config } from "./config.js";
 import { datenschutzHtml, escapeHtml, impressumHtml, notFoundHtml } from "./legal.js";
@@ -35,7 +36,7 @@ export type Deps = {
 // Paths that answer with the SPA's index.html. Every one gets the same HTML, so the link preview
 // (spec 10.2) never depends on the room.
 // Room slugs are base64url, 16 to 64 characters; anything else under /r/ is a 404.
-export const SPA_ROUTES = ["/", "/r/:slug(^[A-Za-z0-9_-]{16,64}$)"];
+export const SPA_ROUTES = ["/", "/bingo", "/r/:slug(^[A-Za-z0-9_-]{16,64}$)"];
 
 const ROBOTS = "noindex, nofollow, noarchive, nosnippet, noimageindex";
 const HTML = "text/html; charset=utf-8";
@@ -189,6 +190,7 @@ export async function buildApp(config: Config, deps: Deps) {
   await app.register(fastifyCookie, { secret: createHmac("sha256", config.sessionSecret).update("cookie-signing").digest() });
   const db = drizzle({ client: deps.pool, casing: "snake_case" });
   const auth = await registerAuth(app, config, db);
+  registerBingo(app, db, auth.requireUser, config.baseUrl.origin);
 
   // /healthz is public and touches the database, so it is limited (CodeQL js/missing-rate-limiting).
   // Generous enough for the container healthcheck and the deploy poll, which share one source address.

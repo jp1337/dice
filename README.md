@@ -11,7 +11,8 @@
 
 A small web app for one Discord community: members log in with Discord, a host starts a room, and
 **the server rolls every die, enforces the turn order and pauses the game on every 6 while others still roll**, so the
-moderator can talk instead of keeping score.
+moderator can talk instead of keeping score. A yearly bingo page sits next to it: everybody fills a 5 × 5 card
+and stamps it as the year goes.
 
 <!-- Screenshot of the game view (light and dark, <picture>) goes here once the interface exists (step 6). -->
 
@@ -30,7 +31,8 @@ All six steps are done. Not yet verified on a live deployment: the Discord login
 
 Works today: Discord login with server membership check, rooms with a lobby, the full game with
 bonus die and six pauses, every host tool, test rooms with simulated players, public rooms (read-only
-without login), reactions, sound, light and dark theme. Proven behind nginx: 31 minutes idle WebSocket,
+without login), reactions, sound, light and dark theme, the month draw with any single month switched
+off, and a yearly bingo next to the rooms. Proven behind nginx: 31 minutes idle WebSocket,
 restart mid-game without a lost roll, 100 clients in one room ([acceptance](docs-tech/acceptance.md)).
 
 ## Quick start

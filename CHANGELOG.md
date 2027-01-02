@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+### Added
+
+- A yearly bingo next to the rooms: one private 5 × 5 card per person and year, saved automatically, published once and then stamped with an emoji (🦆 ❤️ ⭐ 🐸 🎉 🔥 ✅), with progress, bingos and read-only comparisons.
+- Hosts and co-hosts switch every single month on or off before drawing; a switched-off month is never drawn and keeps its block for later.
+
+### Changed
+
+- The month draw no longer knows only December: the December switch became twelve month switches, and rooms that had December switched off keep drawing January to November.
+- The privacy notice names the bingo and its retention (90 days past the year).
+
 ## 0.1.0 - 2026-12-29
 
 ### Added
